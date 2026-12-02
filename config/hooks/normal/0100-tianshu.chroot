@@ -46,20 +46,10 @@ EOF
 [ -e /usr/lib/os-release ] && cp /etc/os-release /usr/lib/os-release 2>/dev/null || true
 
 # ---------------------------------------------------------------- 内核早期 fallback（无 KMS）
-# 构建期若生成了 tianshu-logo.ppm（16×16 单色），登录横幅用其衍生图形；
-# 否则退文字模式。放在 tty1 自启之前刷新 /etc/issue。
+# 构建期生成了 tianshu-logo.ppm（16×16 单色）则保留；无横幅、无碎字。
 say "控制台 fallback：帧缓冲标识"
 mkdir -p /usr/share/tianshu
-if [ -f /usr/share/tianshu/issue.banner ]; then
-    {
-        cat /usr/share/tianshu/issue.banner
-        printf '\n天枢 OS \\s \\r \\m\n\n'
-    } > /etc/issue
-else
-    printf '天枢 OS \\s \\r \\m\n\n' > /etc/issue
-fi
-# 横幅用完即焚，不占 squashfs；ppm 保留（16×16，KB 级）
-rm -f /usr/share/tianshu/issue.banner
+printf 'TianShu OS \\s \\r \\m\n\n' > /etc/issue
 
 # ---------------------------------------------------------------- tty1 自启（仅 Live 环境）
 say "tty1 自动登录（仅 Live 环境）"
@@ -98,31 +88,7 @@ systemctl enable tianshu-linger.service 2>/dev/null || warn "linger 单元启用
 systemctl set-default graphical.target 2>/dev/null || true
 
 # ---------------------------------------------------------------- 开机动画（Plymouth）
-say "开机动画：天枢主题"
-# 让 initramfs 认得「天枢」二字所需的 CJK 字体
-# （Plymouth 的 Image.Text 走 pango，字体必须随 initramfs 一起进 early userspace）
-mkdir -p /etc/initramfs-tools/hooks
-cat > /etc/initramfs-tools/hooks/tianshu-plymouth-font <<'EOF'
-#!/bin/sh
-PREREQ=""
-prereqs() { echo "$PREREQ"; }
-case "$1" in
-    prereqs) prereqs; exit 0 ;;
-esac
-. /usr/share/initramfs-tools/hook-functions
-FONT=/usr/share/plymouth/themes/tianshu/tianshu-cjk.ttf
-if [ -f "$FONT" ]; then
-    mkdir -p "$DESTDIR/usr/share/fonts/truetype/tianshu"
-    cp -L "$FONT" "$DESTDIR/usr/share/fonts/truetype/tianshu/tianshu-cjk.ttf"
-fi
-if [ -f /etc/fonts/fonts.conf ]; then
-    mkdir -p "$DESTDIR/etc/fonts"
-    cp -L /etc/fonts/fonts.conf "$DESTDIR/etc/fonts/fonts.conf"
-fi
-exit 0
-EOF
-chmod 0755 /etc/initramfs-tools/hooks/tianshu-plymouth-font
-
+say "开机动画：天枢主题（官方 Debian 螺旋角标）"
 if command -v plymouth-set-default-theme >/dev/null 2>&1; then
     # -R 会同时重建 initramfs；随后仍显式再跑一次 update-initramfs，两者都不能省
     plymouth-set-default-theme -R tianshu || warn "plymouth-set-default-theme 失败"
@@ -130,6 +96,54 @@ else
     warn "缺 plymouth-set-default-theme，跳过开机动画设置"
 fi
 update-initramfs -u -k all 2>/dev/null || warn "update-initramfs 失败"
+
+# ---------------------------------------------------------------- 壁纸统一（官方默认主题）
+# 桌面 / SDDM 登录 / 锁屏统一指向 desktop-base 默认壁纸主题（trixie = ceratopsian）的
+# wallpaper / login / lockscreen 三套 SVG，三处同图；不覆盖 desktop-base 上游文件。
+say "壁纸：desktop-base/ceratopsian-theme 三处同图"
+DB=/usr/share/desktop-base
+if [ -d "$DB/ceratopsian-theme" ]; then
+    WALL="$DB/ceratopsian-theme/wallpaper/contents/images/1920x1080.svg"
+    LOGIN="$DB/ceratopsian-theme/login/background.svg"
+    LOCK="$DB/ceratopsian-theme/lockscreen/contents/images/1920x1080.svg"
+    mkdir -p /usr/share/wallpapers/tianshu/contents/images
+    ln -sf "$WALL"  /usr/share/wallpapers/tianshu/contents/images/1920x1080.svg
+    ln -sf "$LOGIN" /usr/share/wallpapers/tianshu/contents/images/login.svg
+    ln -sf "$LOCK"  /usr/share/wallpapers/tianshu/contents/images/lockscreen.svg
+    # KDE Plasma 桌面壁纸（plasma-org.kde.plasma.desktop-appletsrc）
+    mkdir -p /etc/skel/.config
+    cat > /etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc <<EOF
+[Containments][1][Wallpaper][org.kde.image][General]
+Image=file://$WALL
+EOF
+    # SDDM 登录背景由 theme.conf 指向同一 SVG（见 configs/kde/sddm/theme.conf）
+    # 锁屏：KDE 锁屏壁纸
+    mkdir -p /etc/skel/.config
+    cat > /etc/skel/.config/kscreenlockerrc <<EOF
+[Greeter]
+WallpaperPlugin=org.kde.image
+
+[Greeter][Wallpaper][org.kde.image][General]
+Image=$LOCK
+EOF
+else
+    warn "缺 desktop-base/ceratopsian-theme，壁纸回退默认"
+fi
+
+# ---------------------------------------------------------------- About 署名
+# About 页补两行：Debian 商标归属 + 默认壁纸主题包内版权署名（照包内 copyright 原样抄）
+say "About 署名"
+mkdir -p /usr/share/tianshu
+cat > /usr/share/tianshu/about-notice.txt <<'EOF'
+Debian is a registered trademark of Software in the Public Interest, Inc.
+TianShu OS is not officially endorsed by Software in the Public Interest, Inc.
+
+Wallpaper theme "Ceratopsian": Copyright 2024 Elise Couper <couperpc@gmail.com>, GPL-2+
+(see /usr/share/doc/desktop-base/copyright)
+EOF
+# 供 About/系统信息读取
+mkdir -p /etc/tianshu
+cp /usr/share/tianshu/about-notice.txt /etc/tianshu/about-notice.txt
 
 # ---------------------------------------------------------------- 收尾清理
 say "收尾清理"

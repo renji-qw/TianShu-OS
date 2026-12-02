@@ -70,12 +70,13 @@ if ! apt-cache show live-build >/dev/null 2>&1; then
     apt-get update -qq || die "apt 源均不可用"
 fi
 # live-build + 构建工具链 + 开机动画 + logo 生成（PIL/CJK 字体）
+# desktop-base：官方壁纸主题（ceratopsian）与 Debian 螺旋素材的实际安装路径以此为准。
 # 说明：apt 的 rustc 一概不用，core 走 rustup。
 # libc6-dev 必须显式装：trixie 的 gcc 不硬依赖它，而宿主 build script 链接
 # 需要它提供的 crt 对象（Scrt1.o/crti.o/crtn.o）与 libc.so 桩。
 apt-get install -y --no-install-recommends \
     live-build debootstrap squashfs-tools xorriso grub2-common grub-efi-amd64-bin \
-    mtools dosfstools plymouth plymouth-themes \
+    mtools dosfstools plymouth plymouth-themes desktop-base \
     python3 python3-pil python3-fonttools fonts-noto-cjk \
     gcc libc6-dev musl-tools ca-certificates curl xz-utils
 
@@ -116,45 +117,36 @@ CORE="$R/core/target/x86_64-unknown-linux-musl/release/tianshu_core"
 [ -x "$CORE" ] || die "缺 $CORE"
 
 # ---------------------------------------------------------------- 3 生成天枢标识
-log "3 生成天枢标识（脚本生成，不依赖外部素材）"
+# 规则：不自绘壁纸/图标/logo；只用 desktop-base 官方素材做「点缀」，
+# 启动界面去大圆、去白边方板、去碎字；小字一律纯 ASCII。
+log "3 生成启动资源（官方 Debian 螺旋点缀，无自绘 logo）"
 rm -rf "$STAGE"
 mkdir -p "$STAGE"
 TIANSHU_REPO="$R" python3 - "$STAGE" <<'PY'
 import os, sys, shutil
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 STAGE = sys.argv[1]
 REPO  = os.environ.get("TIANSHU_REPO", ".")
 
-V1 = (226, 208, 232)   # #E2D0E8 第一阶
-V2 = (216, 209, 230)   # #D8D1E6 第二阶
-V3 = (206, 197, 219)   # #CEC5DB 第三阶
-INK = (42, 36, 56)     # #2A2438 墨
+V1 = (226, 208, 232)   # #E2D0E8
+V2 = (216, 209, 230)   # #D8D1E6
+V3 = (206, 197, 219)   # #CEC5DB
 
-def font_candidates():
-    # 优先仓库内手写体（后续放入，须为 OFL 等自由授权）
-    cands = [os.path.join(REPO, "assets", "tianshu-font.ttf")]
-    cands += [
-        "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
-        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
-        "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
-        "/usr/share/fonts/truetype/arphic/uming.ttc",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-    ]
-    return [c for c in cands if os.path.exists(c)]
+DB = "/usr/share/desktop-base"
+DEBIAN_LOGO = os.path.join(DB, "debian-logos", "logo-64.png")
+CERA = os.path.join(DB, "ceratopsian-theme")
+WALL_SVG  = os.path.join(CERA, "wallpaper", "contents", "images", "1920x1080.svg")
+LOGIN_SVG = os.path.join(CERA, "login", "background.svg")
+LOCK_SVG  = os.path.join(CERA, "lockscreen", "contents", "images", "1920x1080.svg")
+GRUB_BG   = os.path.join(CERA, "grub", "grub-16x9.png")
 
-def load_font(size):
-    for path in font_candidates():
-        for idx in (2, 1, 0):
-            try:
-                return ImageFont.truetype(path, size, index=idx), path
-            except Exception:
-                continue
-        try:
-            return ImageFont.truetype(path, size), path
-        except Exception:
-            continue
-    return None, None
+def require(path, what):
+    if not os.path.exists(path):
+        raise SystemExit("[TianShu] 缺 %s（%s）" % (what, path))
+    return path
+
+logo = require(DEBIAN_LOGO, "Debian 螺旋 logo")
 
 def gradient(size, top, bottom):
     w, h = size
@@ -171,53 +163,12 @@ def gradient(size, top, bottom):
         d.point((0, y), fill=c)
     return img.resize((w, h), Image.BICUBIC)
 
-def seal_mark(draw, cx, cy, r, color):
-    # 无字体时的几何兜底：方印构图（不含任何拉丁字母）
-    draw.rectangle([cx - r, cy - r, cx + r, cy + r], outline=color, width=3)
-    draw.line([cx - r * 0.5, cy - r * 0.5, cx + r * 0.5, cy + r * 0.5], fill=color, width=3)
-    draw.line([cx + r * 0.5, cy - r * 0.5, cx - r * 0.5, cy + r * 0.5], fill=color, width=3)
-
-def draw_logo(path, size):
-    w, h = size
-    img = gradient(size, V1, V3).convert("RGBA")
-    d = ImageDraw.Draw(img)
-    # 柔性光晕
-    halo = Image.new("RGBA", size, (0, 0, 0, 0))
-    hd = ImageDraw.Draw(halo)
-    hd.ellipse([w * 0.18, h * 0.10, w * 0.82, h * 0.90], fill=(255, 255, 255, 46))
-    img = Image.alpha_composite(img, halo)
-    d = ImageDraw.Draw(img)
-
-    glyph = int(h * 0.26)
-    font, path_used = load_font(glyph)
-    cx = w // 2
-    if font is None:
-        seal_mark(d, cx, h // 2, int(h * 0.16), INK)
-    else:
-        step = int(glyph * 1.08)
-        total = step * 2
-        top = h // 2 - total // 2
-        for i, ch in enumerate("天枢"):
-            bb = d.textbbox((0, 0), ch, font=font)
-            gw, gh = bb[2] - bb[0], bb[3] - bb[1]
-            d.text((cx - gw / 2 - bb[0], top + i * step - bb[1]), ch, font=font, fill=INK)
-    img.save(path)
-    return path_used
-
-def dot(path, color, size=32):
-    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    m = size // 2
-    d.ellipse([4, 4, size - 5, size - 5], fill=color)
-    img.save(path)
-
-def password_field(path, size=(380, 56)):
-    img = Image.new("RGBA", size, (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    d.rounded_rectangle([0, 0, size[0] - 1, size[1] - 1], radius=12,
-                        fill=(255, 255, 255, 190), outline=V2 + (235,), width=3)
-    d.line([18, size[1] - 18, size[0] - 18, size[1] - 18], fill=INK + (110,), width=2)
-    img.save(path)
+def paste_spiral(img, margin=28, size=64):
+    """右下角一枚小螺旋：官方资源原色原形，不拉伸变形。"""
+    sp = Image.open(logo).convert("RGBA")
+    if sp.size != (size, size):
+        sp = sp.resize((size, size), Image.NEAREST)  # logo-64 原生 64x64，不缩放
+    img.paste(sp, (img.width - size - margin, img.height - size - margin), sp)
 
 ply = os.path.join(STAGE, "usr/share/plymouth/themes/tianshu")
 cal = os.path.join(STAGE, "usr/share/calamares/branding/tianshu")
@@ -225,27 +176,30 @@ bg  = os.path.join(STAGE, "usr/share/backgrounds")
 ico = os.path.join(STAGE, "usr/share/icons/hicolor/256x256/apps")
 th  = os.path.join(STAGE, "boot/grub/themes/tianshu")
 spl = os.path.join(STAGE, "bootloaders")
-for p in (ply, cal, bg, ico, th, spl):
+tsd = os.path.join(STAGE, "usr/share/tianshu")
+for p in (ply, cal, bg, ico, th, spl, tsd):
     os.makedirs(p, exist_ok=True)
 
-used_font = draw_logo(os.path.join(ply, "tianshu-logo.png"), (640, 480))
-draw_logo(os.path.join(spl, "splash.png"), (800, 600))
-shutil.copy(os.path.join(ply, "tianshu-logo.png"), os.path.join(bg, "tianshu-logo.png"))
-shutil.copy(os.path.join(ply, "tianshu-logo.png"), os.path.join(cal, "logo.png"))
-shutil.copy(os.path.join(ply, "tianshu-logo.png"), os.path.join(ico, "tianshu-logo.png"))
-shutil.copy(os.path.join(ply, "tianshu-logo.png"), os.path.join(th, "tianshu-logo.png"))
+# ---- GRUB 启动画面：三阶紫罗兰渐变 + 右下角官方螺旋（无大圆、无方板、无碎字）
+for w, h, out in ((1024, 768, os.path.join(spl, "splash.png")),):
+    img = gradient((w, h), V1, V3)
+    paste_spiral(img)
+    img.save(out)
 
-dot(os.path.join(ply, "progress_dot_on.png"),  INK + (255,))
-dot(os.path.join(ply, "progress_dot_off.png"), V3 + (255,))
-password_field(os.path.join(ply, "password_field.png"))
+# 安装后的系统所用 GRUB 主题背景（同一构图）
+img = gradient((1024, 768), V1, V3)
+paste_spiral(img)
+img.save(os.path.join(th, "tianshu-logo.png"))
+shutil.copy(os.path.join(th, "tianshu-logo.png"), os.path.join(bg, "tianshu-logo.png"))
+shutil.copy(os.path.join(th, "tianshu-logo.png"), os.path.join(ico, "tianshu-logo.png"))
 
-# 安装后的系统所用 GRUB 主题（/boot/grub/themes/tianshu）
-with open(os.path.join(th, "theme.txt"), "w", encoding="utf-8") as f:
+# installed-system GRUB theme (ASCII small text)
+with open(os.path.join(th, "theme.txt"), "w", encoding="ascii") as f:
     f.write(
         'desktop-image: "tianshu-logo.png"\n'
         'title-color: "#2A2438"\n'
         'title-font: "Unifont Regular 16"\n'
-        'title-text: "天枢 OS"\n'
+        'title-text: "TianShu OS"\n'
         'message-font: "Unifont Regular 16"\n'
         'terminal-font: "Unifont Regular 16"\n'
         '+ boot_menu {\n'
@@ -261,83 +215,44 @@ with open(os.path.join(th, "theme.txt"), "w", encoding="utf-8") as f:
         '}\n'
     )
 
-# 开机动画所需的中文字体：仓库手写体优先，否则系统 CJK 字体做子集（只留「天枢」二字）
-def subset_font(dest):
-    src = None
-    repo_font = os.path.join(REPO, "assets", "tianshu-font.ttf")
-    cands = [repo_font] + [c for c in font_candidates() if c != repo_font]
-    for c in cands:
-        if os.path.exists(c):
-            src = c
-            break
-    if src is None:
-        return None
-    try:
-        from fontTools import subset
-        options = subset.Options()
-        options.font_number = 0
-        options.layout_features = ["*"]
-        options.name_IDs = ["*"]
-        options.name_legacy = True
-        options.name_languages = ["*"]
-        options.notdef_outline = True
-        options.recalc_bounds = True
-        options.drop_tables = []
-        font = subset.load_font(src, options)
-        s = subset.Subsetter(options=options)
-        s.populate(text="天枢")
-        s.subset(font)
-        subset.save_font(font, dest, options)
-        return src
-    except Exception:
-        shutil.copy(src, dest)
-        return src
+# Plymouth 角标：同一枚官方螺旋（原色原形）
+shutil.copy(logo, os.path.join(ply, "debian-spiral.png"))
+# Calamares 品牌页 logo 用同一枚官方螺旋（不自绘 logo）
+shutil.copy(logo, os.path.join(cal, "logo.png"))
 
-# ---- 内核早期 fallback（无 KMS）：16×16 单色 PPM + 帧缓冲控制台横幅 ----
-# tianshu-logo.ppm 为纯黑白 P3；有则登录横幅用其衍生图形，无则退文字模式。
-tsd = os.path.join(STAGE, "usr/share/tianshu")
-os.makedirs(tsd, exist_ok=True)
+# 官方壁纸主题路径（写入 includes，由 hook 消费；不覆盖 desktop-base 上游文件）
+with open(os.path.join(tsd, "wallpaper-paths.conf"), "w", encoding="ascii") as f:
+    f.write("WALLPAPER=%s\n" % WALL_SVG)
+    f.write("LOGIN_BACKGROUND=%s\n" % LOGIN_SVG)
+    f.write("LOCKSCREEN=%s\n" % LOCK_SVG)
+    f.write("GRUB_BACKGROUND=%s\n" % GRUB_BG)
+
+# ---- 进度圆点（UI 元素，非 logo）
+def dot(path, color, size=32):
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.ellipse([4, 4, size - 5, size - 5], fill=color)
+    img.save(path)
+
+dot(os.path.join(ply, "progress_dot_on.png"),  (42, 36, 56, 255))
+dot(os.path.join(ply, "progress_dot_off.png"), V3 + (255,))
+
+# ---- 内核早期 fallback：16×16 单色 PPM（无横幅、无碎字）
 N = 16
-grid = [[0] * N for _ in range(N)]
 mono = Image.new("L", (N, N), 0)
 md = ImageDraw.Draw(mono)
 md.rectangle([0, 0, N - 1, N - 1], outline=255)
-font16, _ = load_font(7)
-if font16 is not None:
-    for i, ch in enumerate("天枢"):
-        bb = md.textbbox((0, 0), ch, font=font16)
-        gw, gh = bb[2] - bb[0], bb[3] - bb[1]
-        md.text(((N - gw) / 2 - bb[0], 1 + i * 7 - bb[1]), ch, font=font16, fill=255)
-else:
-    # 方印几何兜底（不含任何拉丁字母）
-    md.line([3, 4, 12, 4], fill=255)
-    md.line([3, 6, 12, 6], fill=255)
-    md.line([7, 2, 7, 13], fill=255)
-    md.line([3, 10, 12, 10], fill=255)
-    md.point([(4, 12), (5, 12), (10, 12), (11, 12)], fill=255)
+md.line([4, 8, 11, 8], fill=255)
+md.line([8, 4, 8, 11], fill=255)
 mp = mono.load()
-for y in range(N):
-    for x in range(N):
-        grid[y][x] = 1 if mp[x, y] >= 128 else 0
 with open(os.path.join(tsd, "tianshu-logo.ppm"), "w", encoding="ascii") as f:
     f.write("P3\n%d %d\n255\n" % (N, N))
     for y in range(N):
-        f.write(" ".join("255 255 255" if grid[y][x] else "0 0 0" for x in range(N)) + "\n")
-# 登录横幅由同一 16×16 位图衍生（半块字符，纯文本，帧缓冲控制台可见）
-rows = []
-for y in range(0, N, 2):
-    row = ""
-    for x in range(N):
-        t, b = grid[y][x], grid[y + 1][x]
-        row += "█" if (t and b) else "▀" if t else "▄" if b else " "
-    rows.append(row)
-with open(os.path.join(tsd, "issue.banner"), "w", encoding="utf-8") as f:
-    f.write("\n".join(rows) + "\n")
+        f.write(" ".join("255 255 255" if mp[x, y] >= 128 else "0 0 0" for x in range(N)) + "\n")
 
-font_src = subset_font(os.path.join(ply, "tianshu-cjk.ttf"))
-print("[TianShu] 标识字体：%s" % (font_src if font_src else "未找到（退化为几何方印）"))
+print("[TianShu] 启动资源：官方 Debian 螺旋点缀，壁纸走 desktop-base/ceratopsian-theme")
 PY
-[ -f "$STAGE/usr/share/plymouth/themes/tianshu/tianshu-logo.png" ] || die "标识生成失败"
+[ -f "$STAGE/bootloaders/splash.png" ] || die "启动画面生成失败"
 
 # ---------------------------------------------------------------- 4 双版构建
 build_edition() {
@@ -352,7 +267,8 @@ build_edition() {
         --archive-areas "main contrib non-free non-free-firmware" \
         --binary-images iso-hybrid \
         --bootloaders "grub-efi,grub-pc" \
-        --debian-installer none \
+        --debian-installer live \
+        --debian-installer-gui true \
         --source false \
         --apt-indices false \
         --linux-flavours amd64 \
@@ -361,14 +277,15 @@ build_edition() {
         --iso-volume "TIANSHU_OS" \
         --image-name "tianshu-$ed-$VER" \
         --bootappend-live "boot=live components quiet splash username=tianshu hostname=tianshu locales=zh_CN.UTF-8 timezone=Asia/Shanghai" \
+        --bootappend-install "preseed/file=/cdrom/install/preseed.cfg locale=en_US.UTF-8 keymap=us timezone=Asia/Shanghai" \
         --mirror-bootstrap "${MIRROR}/" \
         --mirror-chroot "${MIRROR}/" \
         --mirror-chroot-security "${MIRROR_SEC}/" \
         --mirror-binary "${MIRROR}/" \
         --mirror-binary-security "${MIRROR_SEC}/"
 
-    log "4 [$label] 放 package-lists / hooks / 白牌资源"
-    mkdir -p config/package-lists config/hooks/normal config/bootloaders
+    log "4 [$label] 放 package-lists / hooks / preseed / 白牌资源"
+    mkdir -p config/package-lists config/hooks/normal config/bootloaders config/preseed
     install -Dm644 "$R/config/package-lists/tianshu-base.list.chroot" \
         "config/package-lists/00-tianshu-base.list.chroot"
     install -Dm644 "$R/config/package-lists/$listfile" "config/package-lists/10-$listfile"
@@ -376,6 +293,7 @@ build_edition() {
         "config/hooks/normal/0100-tianshu.chroot"
     install -Dm755 "$R/config/hooks/normal/0200-tianshu-grub.binary" \
         "config/hooks/normal/0200-tianshu-grub.binary"
+    install -Dm644 "$R/config/preseed/00-tianshu.cfg" "config/preseed/00-tianshu.cfg"
 
     # 白牌资源：仓库内 includes.chroot + 脚本生成物
     rm -rf config/includes.chroot

@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (C) 2026 紫枢联合组织 / TianShu OS Project
 #
-# 天枢 OS — binary 阶段 hook：GRUB 菜单文案全白牌。
-# 执行时机：live-build 的 binary_grub_cfg 之后、binary_iso 之前（cwd = binary/），
-# 因此这里改的是「即将压进 ISO 的那份 grub 配置」，不是上游模板。
+# TianShu OS — binary-stage hook: white-label GRUB menu text, ASCII only.
+# Runs after live-build's binary_grub_cfg and before binary_iso (cwd = binary/).
+# All small text is pure ASCII so nothing renders as tofu boxes (□).
 set -eu
 
 [ -d boot/grub ] || exit 0
@@ -12,33 +12,60 @@ set -eu
 for f in boot/grub/*.cfg; do
     [ -f "$f" ] || continue
     sed -i \
-        -e 's/Live system (autodetect) (fail-safe mode)/天枢 OS（急救模式）/g' \
-        -e 's/Live system (autodetect)/天枢 OS（自动适配）/g' \
-        -e 's/Live system (\(amd64\|686\|i386\) fail-safe mode)/天枢 OS（急救模式）/g' \
-        -e 's/Live system (\(amd64\|686\|i386\))/天枢 OS/g' \
-        -e 's/Live system, kernel \(.*\)/天枢 OS · 内核 \1/g' \
-        -e 's/Utilities\.\.\./工具…/g' \
-        -e 's/Advanced install options \.\.\./进阶安装…/g' \
-        -e 's/UEFI Firmware Settings/UEFI 固件设置/g' \
-        -e 's/Verify integrity of the boot medium/校验介质完整性/g' \
-        -e 's/Debian GNU\/Linux/天枢 OS/g' \
-        -e 's/Debian Live/天枢 OS/g' \
+        -e 's/Live system (autodetect) (fail-safe mode)/Try TianShu OS (safe mode)/g' \
+        -e 's/Live system (autodetect)/Try TianShu OS (live)/g' \
+        -e 's/Live system (\(amd64\|686\|i386\) fail-safe mode)/Try TianShu OS (safe mode)/g' \
+        -e 's/Live system (\(amd64\|686\|i386\))/Try TianShu OS (live)/g' \
+        -e 's/Live system, kernel \(.*\)/Try TianShu OS (live)/g' \
+        -e 's/Utilities\.\.\./Utilities.../g' \
+        -e 's/Advanced install options \.\.\./Advanced install options.../g' \
+        -e 's/UEFI Firmware Settings/UEFI Firmware Settings/g' \
+        -e 's/Verify integrity of the boot medium/Verify integrity of the boot medium/g' \
+        -e 's/Debian GNU\/Linux/TianShu OS/g' \
+        -e 's/Debian Live/TianShu OS/g' \
         "$f"
 done
 
-# theme.txt 里上游留下的占位符（无人替换）就地白牌，避免 GRUB 显示 @KEYMAP_SHORT@
+# Upstream placeholders that no one replaces: white-label in place
 if [ -f boot/grub/live-theme/theme.txt ]; then
     sed -i \
-        -e 's/@KEYMAP_SHORT@/↑↓ 选择 · Enter 启动/g' \
-        -e 's/@TIMEOUT_NOTIFICATION_LONG@/天枢 OS 启动中…/g' \
-        -e 's/title-text:.*/title-text: "天枢 OS"/g' \
+        -e 's/@KEYMAP_SHORT@/Up\/Down: select    Enter: boot/g' \
+        -e 's/@TIMEOUT_NOTIFICATION_LONG@/Booting TianShu OS.../g' \
+        -e 's/title-text:.*/title-text: "TianShu OS"/g' \
         boot/grub/live-theme/theme.txt
 fi
 
-# 兜底：任何残留的 Debian 字样一律抹掉
+# Fall back to ASCII everywhere: no Chinese in GRUB small text
 for f in boot/grub/*.cfg boot/grub/live-theme/*.txt; do
     [ -f "$f" ] || continue
-    sed -i -e 's/Debian GNU\/Linux/天枢 OS/g' -e 's/\bDebian\b/天枢/g' "$f"
+    sed -i \
+        -e 's/Debian GNU\/Linux/TianShu OS/g' \
+        -e 's/天枢 OS（急救模式）/Try TianShu OS (safe mode)/g' \
+        -e 's/天枢 OS（自动适配）/Try TianShu OS (live)/g' \
+        -e 's/天枢 OS · 内核 \(.*\)/Try TianShu OS (live)/g' \
+        -e 's/天枢 OS/TianShu OS/g' \
+        -e 's/工具…/Utilities.../g' \
+        -e 's/进阶安装…/Advanced install options.../g' \
+        -e 's/UEFI 固件设置/UEFI Firmware Settings/g' \
+        -e 's/校验介质完整性/Verify integrity of the boot medium/g' \
+        -e 's/↑↓ 选择 · Enter 启动/Up\/Down: select    Enter: boot/g' \
+        -e 's/天枢 OS 启动中…/Booting TianShu OS.../g' \
+        "$f"
 done
+
+# Kernel consistency: live kernel must match the d-i kernel, otherwise the
+# wizard can hang at "configure the package manager".
+if [ -e install/vmlinuz ] || [ -e binary/install/vmlinuz ]; then
+    DI_K="$( (file -b install/vmlinuz 2>/dev/null || file -b binary/install/vmlinuz 2>/dev/null) | sed -n 's/.*version \([0-9.]*-[0-9]*-amd64\).*/\1/p' )"
+    LIVE_K="$(ls live/vmlinuz-* 2>/dev/null | sed 's|live/vmlinuz-||' | sort -V | tail -1)"
+    if [ -n "$DI_K" ] && [ -n "$LIVE_K" ]; then
+        if [ "$DI_K" != "$LIVE_K" ]; then
+            echo "!! kernel mismatch: d-i=$DI_K live=$LIVE_K" >&2
+            echo "!! the wizard may hang at 'configure package manager'" >&2
+        else
+            echo "kernel OK: $DI_K == $LIVE_K"
+        fi
+    fi
+fi
 
 exit 0

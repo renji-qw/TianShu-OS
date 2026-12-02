@@ -1,6 +1,8 @@
 import QtQuick 2.7
 
-// 天枢 OS — 安装器欢迎页（三阶紫罗兰，唯一的「天枢」标识）
+// TianShu OS — installer welcome page
+// Top banner carries one official Debian spiral (original colors, no stretch).
+// Small text is ASCII only. No drawn logo, no boxed panel.
 Rectangle {
     anchors.fill: parent
 
@@ -13,22 +15,36 @@ Rectangle {
         }
     }
 
+    // top banner: one small Debian spiral, original proportions
+    Image {
+        id: spiral
+        anchors.top: parent.top
+        anchors.topMargin: 24
+        anchors.horizontalCenter: parent.horizontalCenter
+        source: "logo.png"
+        width: 64
+        height: 64
+        fillMode: Image.PreserveAspectFit
+        smooth: true
+    }
+
     Column {
         anchors.centerIn: parent
         spacing: 18
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: "天枢"
+            text: "TianShu OS"
             color: "#2A2438"
-            font.pixelSize: 110
+            font.pixelSize: 42
+            font.bold: true
         }
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: "玄之又玄，众妙之门"
+            text: "Installer"
             color: "#3A2C4A"
-            font.pixelSize: 20
+            font.pixelSize: 18
         }
     }
 }

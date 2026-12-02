@@ -1,7 +1,7 @@
 desktop-image: "../splash.png"
 title-color: "#2A2438"
 title-font: "Unifont Regular 16"
-title-text: "天枢 OS"
+title-text: "TianShu OS"
 message-font: "Unifont Regular 16"
 terminal-font: "Unifont Regular 16"
 
@@ -11,7 +11,7 @@ terminal-font: "Unifont Regular 16"
         left = 0
         width = 100%
         height = 20
-        text = "↑↓ 选择 · Enter 启动"
+        text = "Up/Down: select    Enter: boot"
         align = "center"
         color = "#2A2438"
 	font = "Unifont Regular 16"
@@ -47,5 +47,5 @@ terminal-font: "Unifont Regular 16"
         fg_color = "#E2D0E8"
         bg_color = "#CEC5DB"
         border_color = "#D8D1E6"
-        text = "天枢 OS 启动中…"
+        text = "Booting TianShu OS..."
 }

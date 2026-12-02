@@ -3,7 +3,7 @@ import QtQuick.Controls 2.15
 import QtQuick.Layouts 1.15
 import QtQuick.Window 2.15 // 引入 Window 模块以获取屏幕尺寸
 
-// TianShu OS — 极简无时钟登录界面（紫罗兰三阶）
+// TianShu OS — 极简无时钟登录界面（三阶紫罗兰毛玻璃卡片 + 官方 ceratopsian 壁纸）
 Rectangle {
     id: root
     // 动态获取当前屏幕的分辨率，完美适配任何显示器
@@ -16,22 +16,23 @@ Rectangle {
         }
     }
 
-    // 三阶紫罗兰微光渐变
-    gradient: Gradient {
-        GradientStop { position: 0.0; color: "#E2D0E8" }
-        GradientStop { position: 0.55; color: "#D8D1E6" }
-        GradientStop { position: 1.0; color: "#CEC5DB" }
+    // 官方壁纸主题 ceratopsian 登录背景（与桌面/锁屏同一张图）
+    Image {
+        anchors.fill: parent
+        source: "/usr/share/desktop-base/ceratopsian-theme/login/background.svg"
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: true
     }
 
-    // 柔性光晕，避免纯色呆板
+    // 三阶紫罗兰微光渐变（叠在壁纸之上，保持品牌色）
     Rectangle {
-        width: parent.width * 0.55
-        height: width
-        radius: width / 2
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.verticalCenterOffset: -parent.height * 0.12
-        color: Qt.rgba(1, 1, 1,0.18)
+        anchors.fill: parent
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: "#E2D0E8" }
+            GradientStop { position: 0.55; color: "#D8D1E6" }
+            GradientStop { position: 1.0; color: "#CEC5DB" }
+        }
+        opacity: 0.28
     }
 
     // 居中悬浮的毛玻璃卡片
