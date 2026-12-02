@@ -307,8 +307,6 @@ build_edition() {
     install -Dm644 "$R/configs/kde/sddm.conf"             config/includes.chroot/etc/sddm.conf.d/00-tianshu.conf
     install -Dm644 "$R/configs/kde/sddm/Main.qml"         config/includes.chroot/usr/share/sddm/themes/tianshu/Main.qml
     install -Dm644 "$R/configs/kde/sddm/theme.conf"       config/includes.chroot/usr/share/sddm/themes/tianshu/theme.conf
-    install -Dm644 "$R/configs/kde/latte/TianShuViolet.layout" \
-        config/includes.chroot/etc/skel/.config/latte/TianShuViolet.layout
 
     # core 与用户态服务
     install -Dm755 "$CORE" config/includes.chroot/usr/bin/tianshu_core
