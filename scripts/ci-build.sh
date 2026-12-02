@@ -257,7 +257,9 @@ PY
 # ---------------------------------------------------------------- 4 双版构建
 build_edition() {
     local ed="$1" label="$2" listfile="$3"
-    log "4 [$label] lb config"
+    # 换源重试：$4/$5 给出替代 mirror；缺省沿用全局 USTC（见下方 lb build 兜底）
+    local MIRROR="${4:-$MIRROR}" MIRROR_SEC="${5:-$MIRROR_SEC}"
+    log "4 [$label] lb config（源：$MIRROR）"
     cd "$LIVE"
     lb clean >/dev/null 2>&1 || true
     rm -rf config
@@ -324,17 +326,22 @@ build_edition() {
     esac
 
     log "4 [$label] lb build"
-    if [ "${VERBOSE:-0}" = "1" ]; then
-        lb build
-    else
-        local blog="/tmp/ts-lb-$ed.log"
-        if ! lb build >"$blog" 2>&1; then
-            printf '!! lb build 失败（%s），日志尾部：\n' "$label" >&2
-            tail -n 60 "$blog" >&2
-            exit 1
+    local blog="/tmp/ts-lb-$ed.log"
+    if ! lb build >"$blog" 2>&1; then
+        # USTC 镜像偶发缺包（chroot 阶段下载失败）：换 deb.debian.org 重建一次。
+        # 仅当本次仍在 USTC 时重试，避免两个源都失败后无限递归。
+        if [ "$MIRROR" = "http://mirrors.ustc.edu.cn/debian" ]; then
+            warn "$label 从 USTC 构建失败，换 deb.debian.org 重建一次"
+            tail -n 15 "$blog" >&2
+            build_edition "$ed" "$label" "$listfile" \
+                "http://deb.debian.org/debian" "http://deb.debian.org/debian-security"
+            return $?
         fi
-        tail -n 6 "$blog"
+        printf '!! lb build 失败（%s，已试 USTC 与 deb.debian.org），日志尾部：\n' "$label" >&2
+        tail -n 60 "$blog" >&2
+        exit 1
     fi
+    tail -n 6 "$blog"
 
     log "4 [$label] 收产物"
     local iso
