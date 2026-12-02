@@ -287,7 +287,7 @@ build_edition() {
         --mirror-binary-security "${MIRROR_SEC}/"
 
     log "4 [$label] 放 package-lists / hooks / preseed / 白牌资源"
-    mkdir -p config/package-lists config/hooks/normal config/bootloaders config/preseed
+    mkdir -p config/package-lists config/hooks/normal config/bootloaders config/includes.binary/install
     install -Dm644 "$R/config/package-lists/tianshu-base.list.chroot" \
         "config/package-lists/00-tianshu-base.list.chroot"
     install -Dm644 "$R/config/package-lists/$listfile" "config/package-lists/10-$listfile"
@@ -295,7 +295,10 @@ build_edition() {
         "config/hooks/normal/0100-tianshu.chroot"
     install -Dm755 "$R/config/hooks/normal/0200-tianshu-grub.binary" \
         "config/hooks/normal/0200-tianshu-grub.binary"
-    install -Dm644 "$R/config/preseed/00-tianshu.cfg" "config/preseed/00-tianshu.cfg"
+    # d-i preseed 必须放 includes.binary/install → ISO /cdrom/install/preseed.cfg。
+    # 放进 config/preseed/ 会被 live-build 当 chroot 阶段 debconf preseed 执行
+    # （解析 d-i 行取不到包名 → dpkg-reconfigure 无参数 → 构建失败）。
+    install -Dm644 "$R/config/preseed/00-tianshu.cfg" "config/includes.binary/install/preseed.cfg"
 
     # 白牌资源：仓库内 includes.chroot + 脚本生成物
     rm -rf config/includes.chroot
