@@ -1,0 +1,20 @@
+# BASELINE (改动前 core/, 2026-12-06) — 存量基线，既有红灯不算本轮失败
+# toolchain: cargo 1.99.1 / rustc 1.99.1
+# 注: 首次 clippy/test 因 crates.io 502 未拉到依赖；配全局 RsProxy 镜像后重跑（仓库外，不改源码）
+
+## cargo fmt --check : RED (既有)
+error[internal]: left behind trailing whitespace
+   --> src/main.rs:270:1  (trailing whitespace)
+   --> src/main.rs:278:41 (let _ = tx.send(()); ← trailing space)
+warning: rustfmt has failed to format. See previous 2 errors.
+
+## cargo clippy -- -D warnings : RED (既有)
+error: redundant_pattern_matching
+   --> src/main.rs:241:20
+   241 | if let Ok(_) = rx_cleanup.recv_timeout(Duration::from_millis(500)) {
+       | help: consider using is_ok()
+   = note: `-D clippy::redundant-pattern-matching` implied by `-D warnings`
+
+## cargo test --all : GREEN
+running 0 tests
+test result: ok. 0 passed; 0 failed

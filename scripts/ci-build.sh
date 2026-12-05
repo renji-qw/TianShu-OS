@@ -18,7 +18,7 @@ R="$(cd "${WORKSPACE:-/work}" && pwd)"
 OUT="$R/out"
 LIVE="$R/.live"          # live-build 工作区（临时，不入库）
 STAGE="$R/.stage"        # 脚本生成的白牌资源（临时，不入库）
-VER="2.0.0-debian-alpha"
+VER="1.0.3-beta"
 CORE=""
 
 log(){ printf '==> %s\n' "$*"; }
@@ -116,6 +116,16 @@ fi
 CORE="$R/core/target/x86_64-unknown-linux-musl/release/tianshu_core"
 [ -x "$CORE" ] || die "缺 $CORE"
 
+# ---- 2b native C 版（轻量版用）：仅构建期编译，编译器不进镜像 ----
+log "2b native C 版 tianshu-core-c（gcc -O2 -flto，通用 x86-64，无 march/fast-math）"
+CORE_C="$R/core/target/tianshu-core-c"   # core/target/ 已在 .gitignore，构建产物不入库
+mkdir -p "$R/core/target"
+gcc -O2 -flto -std=c11 -Wall -Wextra \
+    -I"$R/native/include" \
+    "$R/native/src/tianshu_core_c.c" -o "$CORE_C" \
+    || die "native C 版编译失败"
+[ -x "$CORE_C" ] || die "缺 $CORE_C"
+
 # ---------------------------------------------------------------- 3 生成天枢标识
 # 规则：不自绘壁纸/图标/logo；只用 desktop-base 官方素材做「点缀」，
 # 启动界面去大圆、去白边方板、去碎字；小字一律纯 ASCII。
@@ -193,27 +203,9 @@ img.save(os.path.join(th, "tianshu-logo.png"))
 shutil.copy(os.path.join(th, "tianshu-logo.png"), os.path.join(bg, "tianshu-logo.png"))
 shutil.copy(os.path.join(th, "tianshu-logo.png"), os.path.join(ico, "tianshu-logo.png"))
 
-# installed-system GRUB theme (ASCII small text)
-with open(os.path.join(th, "theme.txt"), "w", encoding="ascii") as f:
-    f.write(
-        'desktop-image: "tianshu-logo.png"\n'
-        'title-color: "#2A2438"\n'
-        'title-font: "Unifont Regular 16"\n'
-        'title-text: "TianShu OS"\n'
-        'message-font: "Unifont Regular 16"\n'
-        'terminal-font: "Unifont Regular 16"\n'
-        '+ boot_menu {\n'
-        '        left = 10%\n'
-        '        width = 80%\n'
-        '        top = 52%\n'
-        '        height = 48%-80\n'
-        '        item_color = "#2A2438"\n'
-        '        selected_item_color = "#2A2438"\n'
-        '        item_height = 16\n'
-        '        item_padding = 0\n'
-        '        item_spacing = 4\n'
-        '}\n'
-    )
+# GRUB 退默认：不生成 custom theme / theme.txt / desktop-image。
+# 菜单走 live-build 默认纯文本（ASCII），避免缺字形方框；tianshu-logo.png
+# 仅用于进桌面后的背景与图标，不再作 GRUB 背景。
 
 # Plymouth 角标：同一枚官方螺旋（原色原形）
 shutil.copy(logo, os.path.join(ply, "debian-spiral.png"))
@@ -315,12 +307,15 @@ build_edition() {
 
     # core 与用户态服务
     install -Dm755 "$CORE" config/includes.chroot/usr/bin/tianshu_core
+    # 轻量版额外装 C 实现（/usr/local/bin/tianshu-core-c, 0755）；完整版不装。
+    if [ "$ed" = "qingliang" ]; then
+        install -Dm755 "$CORE_C" config/includes.chroot/usr/local/bin/tianshu-core-c
+    fi
     install -Dm644 "$R/configs/tianshu.service" config/includes.chroot/usr/lib/systemd/user/tianshu.service
 
-    # GRUB 白牌模板 + 启动画面
+    # GRUB 白牌模板（退默认：纯文本菜单，不装 splash/theme）
     rm -rf config/bootloaders/grub-pc
     cp -a "$R/config/bootloaders/grub-pc" config/bootloaders/grub-pc
-    install -Dm644 "$STAGE/bootloaders/splash.png" config/bootloaders/grub-pc/splash.png
 
     # 逐版策略：幻境版不挂 memguard，轻量版默认挂
     case "$ed" in
@@ -359,7 +354,7 @@ build_edition() {
 }
 
 mkdir -p "$OUT" "$LIVE"
-rm -rf "$OUT"/*
+rm -rf "${OUT:?}"/*
 build_edition huanjing  "幻境版" tianshu-huanjing.list.chroot
 build_edition qingliang "轻量版" tianshu-qingliang.list.chroot
 

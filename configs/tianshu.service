@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (C) 2026 紫枢联合组织 / TianShu OS Project
-# tianshu_core v2.0.0-debian-alpha —— 用户态 systemd 单元
+# tianshu_core v1.0.3-beta —— 用户态 systemd 单元
 #
 # 机制：systemd --user 在用户首次登录时启动并管理用户服务，登出即终止；
 #       配合 loginctl enable-linger <user>（由 tianshu-linger.service 开启），

@@ -1,0 +1,12 @@
+dt:0.100000
+cpu_usage:0.650000
+mem_usage:0.420000
+io_usage:0.130000
+cpu_temp:55.500000
+load_avg:0.250000
+k_val:12.345678
+lambda:37.500000
+pi:8.250000
+memory_i:3.750000
+glia_x:121.000000
+trigger_cleanup:1

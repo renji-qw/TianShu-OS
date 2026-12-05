@@ -1,0 +1,5 @@
+# 静态校验 2026-12-06
+shellcheck scripts/*.sh EXIT=0 (1 SC2115 warning: rm -rf $OUT/* 存量 SC2115, 未改脚本逻辑)
+yamllint build.yml EXIT=0 (2 line-length warning 存量)
+非Debian构建件扫描: 仅 hook 注释说明已移除 pacman/archiso (白名单叙述)
+旧号扫描: 仅 CHANGELOG 历史条目

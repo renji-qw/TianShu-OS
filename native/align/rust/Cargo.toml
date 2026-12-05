@@ -1,0 +1,8 @@
+[package]
+name = "tianshu_align_dump"
+version = "1.0.3-beta"
+edition = "2021"
+license = "AGPL-3.0-only"
+
+[profile.release]
+strip = true

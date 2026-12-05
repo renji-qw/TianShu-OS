@@ -1,0 +1,2 @@
+a02e9b94323a67f8c180905dfecb7b1849a440c51baaf5a93567476e28f37cd4  tianshu-huanjing-1.0.3-beta.iso.xz
+3819762ce4584467f7227294aedc9953cf045d7afb6e95872fa7c8842b2ace0e  tianshu-qingliang-1.0.3-beta.iso.xz

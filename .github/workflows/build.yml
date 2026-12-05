@@ -20,7 +20,7 @@ jobs:
       - name: Split & Release
         run: |
           set -eu
-          TAG=v2.0.0-debian-alpha
+          TAG=v1.0.3-beta
           REPO="${{ github.repository }}"
           LIMIT=1990000000
 
