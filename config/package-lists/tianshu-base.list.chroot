@@ -16,8 +16,6 @@ grub-pc-bin
 grub2-common
 os-prober
 linux-image-amd64
-firmware-linux
-firmware-misc-nonfree
 xserver-xorg
 xinit
 openbox

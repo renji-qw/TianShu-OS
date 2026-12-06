@@ -102,7 +102,7 @@ watchdog_mode() {
                 p="${pid%% *}"
                 c="${pid##* }"
                 case "$c" in
-                    systemd|systemd-journald|kthreadd|Xorg|X|kwin|plasmashell|xfce4-session|xfwm4|lightdm|sddm|NetworkManager|dbus-daemon|systemd-userdbd|systemd-logind|systemd|agetty|tianshu_core|sshd|sudo|polkitd|login)
+                    systemd|systemd-journald|kthreadd|Xorg|X|kwin|plasmashell|xfce4-session|xfwm4|lightdm|sddm|NetworkManager|dbus-daemon|systemd-userdbd|systemd-logind|agetty|tianshu_core|sshd|sudo|polkitd|login)
                         continue ;;
                 esac
                 [ -d "/proc/$p" ] || continue

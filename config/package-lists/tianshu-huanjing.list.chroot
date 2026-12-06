@@ -4,3 +4,6 @@ kde-plasma-desktop
 kwin-wayland
 sddm
 qt6-qpa-plugins
+# 全量固件只随幻境版走；轻量版不装，避免冗余驱动把镜像撑大
+firmware-linux
+firmware-misc-nonfree
