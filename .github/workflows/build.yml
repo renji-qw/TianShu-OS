@@ -23,10 +23,19 @@ jobs:
           TAG=v1.0.3-beta
           REPO="${{ github.repository }}"
           LIMIT=1990000000
+          TWO_G=3980000000   # 两片各自 <2G 的上限（3.98GB）
 
-          # Release 单资产上限 2G，取 1.99 GB；阈值与切块同值，最多两片
-          find out -maxdepth 1 -name '*.iso.xz' -size "+${LIMIT}c" \
-            -exec split -b "$LIMIT" -d -a 2 {} {}.part- \; -exec rm -f {} \;
+          # Release 单资产上限 2G。超 1.99GB 的镜像强制切成恰好两片（均分），
+          # 每片必 <2G；超过 3.98G 的镜像直接报错，杜绝切片失控成三片以上。
+          while IFS= read -r -d '' f; do
+            sz=$(stat -c %s "$f")
+            if [ "$sz" -ge "$TWO_G" ]; then
+              echo "!! $f ($sz B) 超 3.98G，两片会超 Release 单资产 2G 上限" >&2
+              exit 1
+            fi
+            split -n 2 -d -a 2 "$f" "${f}.part-"
+            rm -f "$f"
+          done < <(find out -maxdepth 1 -name '*.iso.xz' -size "+${LIMIT}c" -print0)
 
           cd out
           ls -1 > /tmp/ts_files.txt

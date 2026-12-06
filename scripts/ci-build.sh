@@ -251,6 +251,13 @@ build_edition() {
     local ed="$1" label="$2" listfile="$3"
     # 换源重试：$4/$5 给出替代 mirror；缺省沿用全局 USTC（见下方 lb build 兜底）
     local MIRROR="${4:-$MIRROR}" MIRROR_SEC="${5:-$MIRROR_SEC}"
+    # 轻量版不装全量固件：关掉 live-build 的自动固件调度（否则它会把
+    # firmware-* 全拉回 chroot，约 843MB，导致镜像超过 1.8G）。
+    # 幻境版保留固件调度（其专属清单里的 firmware-linux 元包生效）。
+    local FIRMWARE_ARGS=()
+    if [ "$ed" = "qingliang" ]; then
+        FIRMWARE_ARGS=(--firmware-chroot false --firmware-binary false)
+    fi
     log "4 [$label] lb config（源：$MIRROR）"
     cd "$LIVE"
     lb clean >/dev/null 2>&1 || true
@@ -265,6 +272,7 @@ build_edition() {
         --debian-installer-gui true \
         --source false \
         --apt-indices false \
+        "${FIRMWARE_ARGS[@]}" \
         --linux-flavours amd64 \
         --iso-application "TianShu OS" \
         --iso-publisher "Zishu Alliance" \
