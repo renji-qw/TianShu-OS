@@ -4,3 +4,5 @@ out/
 .stage/
 *.log
 core/target/
+native/build/
+native/align/rust/target/
