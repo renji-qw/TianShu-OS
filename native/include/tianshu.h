@@ -8,8 +8,9 @@
  *     禁止在别处手抄第二份常量或结构体布局。
  *   - 五组方程、中宫黑板语义、K/Lambda/Pi 等动力学常量一律留在 Rust core
  *     (core/src/main.rs)，本头只描述对外可观察到的数值契约与 ABI 布局。
- *   - 字段顺序 / 类型 / 宽度必须与 core/src/bin/align_dump.rs 的 #[repr(C)]
- *     镜像逐项一致；align_test 以 evidence/align_input.bin 逐字段校验。
+ *   - 字段顺序 / 类型 / 宽度必须与 native/align/rust/src/main.rs 的 #[repr(C)]
+ *     镜像逐项一致（C 侧 dump 见 native/src/align_dump.c）；align_test 以
+ *     evidence/align_input.bin 逐字段校验。
  */
 #ifndef TIANSHU_H
 #define TIANSHU_H
