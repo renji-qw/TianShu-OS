@@ -63,7 +63,7 @@
 | N5 | Shell / YAML / CMake 只注既有逻辑，未改 VERSION/TAG/条件分支 | 通过 | `scripts/ci-build.sh`、`.github/workflows/build.yml` |
 | N6 | memguard 注明「值以 core 具名常量为准，此处仅同步」，数值未改 | 通过 | `config/includes.chroot/etc/tianshu/memguard.conf`、`tianshu-memguard` |
 | N7 | ALIGN.md 补「符号 → 从属文件」契约表，原登记未改 | 通过 | `native/ALIGN.md` |
-| N8 | 纯注释性自证：编译产物哈希前后一致 | 通过 | 本轮校验输出（C 15 产物 + Rust 二进制） |
+| N8 | 纯注释性自证：45 个代码文件 token 级零差异；C 14 个可执行文件字节一致，`.a` 仅 LTO IR 行信息差异（符号表一致）；Rust 二进制仅 4 条 `movabs` 的行号立即数不同（列号不变、`strings` 零差异） | 通过（非全字节一致，机制已说明） | 本轮同路径 A/B 构建对比 |
 | N9 | cargo fmt/clippy/test、cmake/ctest、shellcheck、yamllint 全绿 | 通过 | 本轮校验输出 |
 
 注释阶段未覆盖项：
