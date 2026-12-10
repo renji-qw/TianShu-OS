@@ -29,7 +29,8 @@
 /* 单文件职责上限（行），超出即拆——供维护检查，不参与编译。 */
 #define TS_MAX_SOURCE_LINES 500u
 
-/* ABI 比较容差：align_test 与 Rust 逐字段比对使用。 */
+/* ABI 比较容差（float 绝对误差）：align_test 与 Rust 逐字段比对使用。
+ * 量纲随字段而定（多为无量纲/摄氏度），此处按“最大可接受绝对偏差”解释。 */
 #define TS_ALIGN_EPSILON 1e-6f
 
 #endif /* TIANSHU_CONST_H */

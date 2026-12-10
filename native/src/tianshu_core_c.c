@@ -12,10 +12,14 @@
 #include <string.h>
 #include <unistd.h>
 
+/** @brief 打印 "tianshu-core-c <ABI 版本>"。 */
 static void print_version(void){
     printf("tianshu-core-c %s\n", TIANSHU_ABI_VERSION);
 }
 
+/** @brief 进程入口：当前只处理 --version/-V，其余打印骨架提示。
+ *  @return 0（骨架阶段恒为 0；事件循环语义待与 Rust core 对齐后实现）。
+ */
 int main(int argc, char **argv){
     if(argc>=2 && (strcmp(argv[1],"--version")==0 || strcmp(argv[1],"-V")==0)){
         print_version();

@@ -50,6 +50,29 @@
 | D8 | 清理双路（X 路 / mem 水位路）可分别点亮 | 通过 | `cleanup_triggers_on_io_stress_without_mem_watermark` + `cleanup_triggers_on_mem_watermark_alone` |
 | D9 | `cargo fmt --check` / `clippy -D warnings` / `test` | 全绿 13/13，clippy 0 警告 | 本轮校验输出 |
 
+## 注释阶段（2026-12-11，全仓标准技术注释）
+
+> 本节为本轮新增；上表 1~17 与 D1~D9 结论不回退、不改写。
+
+| # | 注释项 | 结论 | 证据 |
+|---|---|---|---|
+| N1 | Rust 模块级 `//!` / 公开项 `///` / 常量量纲/值域 / `// SAFETY` / `// INVARIANT` | 通过 | `core/src/main.rs`、`native/align/rust/src/main.rs` |
+| N2 | C 文件头职责 + 所属层（不重复版权行）、函数 Doxygen | 通过 | `native/src/**`、`native/include/*.h` |
+| N3 | `TS_Blackboard` 逐字段 offset/单位/字节序/读写方 + CONTRACT | 通过 | `native/include/tianshu.h` |
+| N4 | align 相关注明「只做反序列化回显，不跑方程、不作为算法等价证据」 | 通过 | `native/src/ipc/align_io.{c,h}`、`native/tests/align_test.c` |
+| N5 | Shell / YAML / CMake 只注既有逻辑，未改 VERSION/TAG/条件分支 | 通过 | `scripts/ci-build.sh`、`.github/workflows/build.yml` |
+| N6 | memguard 注明「值以 core 具名常量为准，此处仅同步」，数值未改 | 通过 | `config/includes.chroot/etc/tianshu/memguard.conf`、`tianshu-memguard` |
+| N7 | ALIGN.md 补「符号 → 从属文件」契约表，原登记未改 | 通过 | `native/ALIGN.md` |
+| N8 | 纯注释性自证：编译产物哈希前后一致 | 通过 | 本轮校验输出（C 15 产物 + Rust 二进制） |
+| N9 | cargo fmt/clippy/test、cmake/ctest、shellcheck、yamllint 全绿 | 通过 | 本轮校验输出 |
+
+注释阶段未覆盖项：
+
+- 注释不替代设计文档；四象阵/方程推导仍以代码与 evidence 记录为准。
+- README「手推五组微积分动力学方程」与实现的差异未裁定、未改写。
+- 真机 / ARM64 / 老机试水仍未验证。
+- `align_test` 仍是 ABI 回显，不构成算法等价证据。
+
 动力学新增未覆盖项（不写成既成事实）：
 
 - 方程仍是**有区分度的动力学递推**，不是严格微积分/ODE 数值解。

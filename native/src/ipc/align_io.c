@@ -1,9 +1,17 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 紫枢联合组织 (Zishu Alliance)
+ *
+ * 职责：align 工具 I/O：48 字节 ABI 的反序列化与逐字段回显；不跑方程、不作为算法等价证据。
+ * 所属层：ipc
  */
 #include "ipc/align_io.h"
 #include <string.h>
 /* 读固定 48 字节布局；不足则失败。契约：小端、4 字节对齐、11 float + 1 byte + 3 pad。 */
+/** @brief 读入固定 48 字节 ABI 结构（小端、4 字节对齐）。
+ *  @param path 输入文件路径；@param out 输出结构。
+ *  @return 0 成功；-1 参数为空；-2 打开失败；-3 长度不等于 sizeof(TS_Blackboard)。
+ *  @note CONTRACT：只做反序列化，不校验数值合法性、不跑方程。
+ */
 int ts_align_read(const char *path, TS_Blackboard *out){
     if(!path||!out) return -1;
     FILE *f=fopen(path,"rb"); if(!f) return -2;
@@ -14,6 +22,11 @@ int ts_align_read(const char *path, TS_Blackboard *out){
     return 0;
 }
 /* 输出与 Rust 端逐字段一致：name=value，float %.6f，flag %u。 */
+/** @brief 逐字段回显：name=value，float 用 %.6f，flag 用 %u。
+ *  @param b 待回显结构；@param fp 输出流。
+ *  @return 0 成功；-1 参数为空。
+ *  @note 输出格式必须与 Rust 侧一致，否则双端 diff 失败。
+ */
 int ts_align_dump(const TS_Blackboard *b, FILE *fp){
     if(!b||!fp) return -1;
     fprintf(fp,"dt:%.6f\n",b->dt);

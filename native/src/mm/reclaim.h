@@ -1,5 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 紫枢联合组织 (Zishu Alliance)
+ *
+ * 职责：回收水位判定接口声明。
+ * 所属层：mm
  */
 #ifndef TS_MM_RECLAIM_H
 #define TS_MM_RECLAIM_H

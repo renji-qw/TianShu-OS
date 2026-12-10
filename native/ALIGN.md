@@ -37,6 +37,19 @@
 | `align/rust/src/main.rs` | Rust 侧 ABI 镜像回显（由 tianshu.h 生成，登记于此） | 外部 diff |
 | `tests/*.c` | 每模块一测 + align_test | — |
 
+## 符号 → 从属文件（契约）
+
+| 符号 | 唯一定义处 | 允许引用方 | 约束 |
+|---|---|---|---|
+| `TS_Blackboard` | `include/tianshu.h` | `native/src/**`、`align/rust/src/main.rs` | 字段序/宽度/偏移不可单侧改；改则同步 `evidence/align_input.bin` 与 `align_expected.txt` |
+| `TIANSHU_ABI_VERSION` | `include/tianshu.h` | `src/tianshu_core_c.c`、`CMakeLists.txt` | 与 `Cargo.toml`、CMake `TS_VERSION` 同值 |
+| `TS_RING_CAPACITY_DEFAULT` | `include/tianshu_const.h` | `src/util/ring.c` | 仅 C 侧外围；不映射为动力学常量 |
+| `TS_LOG_RING_BYTES` | `include/tianshu_const.h` | `src/util/log.c` | 同上 |
+| `TS_POOL_CHUNK_BYTES` | `include/tianshu_const.h` | `src/mm/pool.c` | 同上 |
+| `TS_RECLAIM_WATERMARK_MIB` | `include/tianshu_const.h` | `src/mm/reclaim.c` | 判定骨架；真正回收在 Rust core |
+| `TS_ALIGN_EPSILON` | `include/tianshu_const.h` | `tests/align_test.c` | float 绝对容差，仅比对用 |
+| K/λ/Π/I/X 常量 | `core/src/main.rs` | 无（C 侧不得引用） | C 侧只做 ABI 回显，禁止重写方程 |
+
 ## 未实现（TODO，禁止写成既成事实）
 
 - 各模块业务逻辑（渲染、按键映射、分区/快照、分配策略、看门狗判定）均为最小可编译骨架，留 TODO，由后续指令确定。

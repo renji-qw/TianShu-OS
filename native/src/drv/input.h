@@ -1,5 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 紫枢联合组织 (Zishu Alliance)
+ *
+ * 职责：输入探测接口声明。
+ * 所属层：drv
  */
 #ifndef TS_DRV_INPUT_H
 #define TS_DRV_INPUT_H

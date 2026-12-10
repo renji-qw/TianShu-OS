@@ -14,6 +14,7 @@
 set -uo pipefail
 
 CONF=/etc/tianshu/memguard.conf
+# 值以 core 具名常量为准，此处仅同步：2G 硬开关阈值（KiB）。
 LOW_MEM_KB=$((2 * 1024 * 1024))     # 2G
 DEFAULT_THRESHOLD_MB=256
 INTERVAL=15

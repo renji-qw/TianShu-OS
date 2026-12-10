@@ -1,5 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 紫枢联合组织 (Zishu Alliance)
+ *
+ * 职责：FFI 桥接口声明。
+ * 所属层：ipc
  */
 #ifndef TS_IPC_FFI_H
 #define TS_IPC_FFI_H

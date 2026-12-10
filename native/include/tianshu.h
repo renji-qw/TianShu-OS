@@ -42,24 +42,30 @@ typedef enum ts_event_kind {
  * 一一对应：前 6 项为采集输入，随后 5 项为动力学输出，末项为触发标志。
  * Rust bool 为 1 字节，故 trigger_cleanup 用 uint8_t；整结构按 4 字节对齐，
  * sizeof(TS_Blackboard) == 48。
+ *
+ * CONTRACT: 唯一 ABI 来源。Rust 侧（native/align/rust/src/main.rs）的
+ * #[repr(C)] TsBlackboard 由本结构生成并登记于 ALIGN.md；不得另抄一份。
+ * 字节序：小端（见 TIANSHU_ABI_ENDIAN_LITTLE）；偏移量按 4 字节对齐排布。
+ * 改字段必须同步：Rust 镜像、evidence/align_input.bin、align_expected.txt。
  */
 typedef struct ts_blackboard {
-    float    dt;             /* 采样间隔 */
-    float    cpu_usage;      /* CPU 占用 0..1 */
-    float    mem_usage;      /* 内存占用 0..1 */
-    float    io_usage;       /* IO 占用 0..1 */
-    float    cpu_temp;       /* CPU 温度 摄氏度 */
-    float    load_avg;       /* 负载均值 0..1 */
-    float    k_val;          /* 方程 1 输出 */
-    float    lambda;         /* 方程 2 输出 */
-    float    pi;             /* 方程 3 输出 */
-    float    memory_i;       /* 方程 4 输出 */
-    float    glia_x;         /* 方程 5 输出 */
-    uint8_t  trigger_cleanup;/* 触发标志：0/1 */
-    uint8_t  _pad[3];        /* 对齐填充，供 C/Rust 布局一致 */
+    float    dt;             /* offset=0  单位 s    采样间隔；采集组写，计算/动作组读 */
+    float    cpu_usage;      /* offset=4  0..1      CPU 占用；采集组写，计算组读 */
+    float    mem_usage;      /* offset=8  0..1      内存占用；采集组写，计算/动作组读 */
+    float    io_usage;       /* offset=12 0..1      IO 等待占比；采集组写，计算组读 */
+    float    cpu_temp;       /* offset=16 ℃        温度（钳 -40..150）；采集组写，计算组读 */
+    float    load_avg;       /* offset=20 0..1      1 分钟负载/核数；采集组写，计算组读 */
+    float    k_val;          /* offset=24 无量纲    压力指数；计算组写，动作组读 */
+    float    lambda;         /* offset=28 无量纲    痛觉值 0..100；计算组写，动作组读 */
+    float    pi;             /* offset=32 无量纲    涌现权重 ≥0；计算组写，动作组读 */
+    float    memory_i;       /* offset=36 无量纲    预测强度；计算组写，动作组读 */
+    float    glia_x;         /* offset=40 无量纲    胶质激活 0..324；计算组写，动作组读 */
+    uint8_t  trigger_cleanup;/* offset=44 0/1       清理指令；计算组写，动作组读 */
+    uint8_t  _pad[3];        /* offset=45..47       对齐填充，无语义，必须为 0 */
 } TS_Blackboard;
 
-/* 一批事件：热路径一次调用交一批数据，禁止一个点一次跨 FFI。 */
+/* CONTRACT: 一次调用交一批数据（TS_EventBatch），热路径不逐点往返 FFI。 */
+/* 一批事件：kinds/values/count 由调用方提供，调用期间必须有效；C 侧只读。 */
 typedef struct ts_event_batch {
     const ts_event_kind_t *kinds;
     const float           *values;

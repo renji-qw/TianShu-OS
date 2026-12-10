@@ -5,6 +5,9 @@
  * 逐字段比对回显，容差 TS_ALIGN_EPSILON(1e-6)。diff 为空则通过。
  * 用法: align_test <input.bin> [expected.txt]
  * expected.txt 由 Rust 端同输入生成；缺省时与内嵌期望比对。
+ *
+ * 边界：只做 ABI 反序列化回显，不跑任何方程，也不作为算法等价证据；
+ * 内嵌期望只是输入 bin 的回显值，不代表运行期值域。
  */
 #include "ipc/align_io.h"
 #include "tianshu_const.h"

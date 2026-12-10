@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 紫枢联合组织 (Zishu Alliance)
- * 测试：对应模块骨架的最小可编译验证。 */
+ * 测试：模块骨架的最小可编译验证。
+ * 契约：空环出队失败；入队后计数为 1；出队值一致。 */
 #include "util/ring.h"
 int main(void){
     ts_ring_t r; ts_ring_init(&r); float v = 0.0f;

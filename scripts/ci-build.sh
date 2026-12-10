@@ -260,6 +260,7 @@ build_edition() {
     fi
     log "4 [$label] lb config（源：$MIRROR）"
     cd "$LIVE"
+    # 每版重建 config：上一版 edition 的 package-list 若残留，会把两版包混装。
     lb clean >/dev/null 2>&1 || true
     rm -rf config
     lb config \
@@ -356,12 +357,13 @@ build_edition() {
     [ -n "$iso" ] || die "没有 ISO 产出（$label）"
     cp -f "$iso" "$OUT/tianshu-$ed-$VER.iso"
     rm -f "$iso"
-    # 立刻压缩并释放空间（workflow 切片逻辑针对 *.iso.xz）
+    # 立刻压缩并删原 ISO：workflow 的切片只匹配 *.iso.xz，同时省下临时空间。
     (cd "$OUT" && xz -q -3 -T2 -- "tianshu-$ed-$VER.iso")
     rm -f "$OUT/tianshu-$ed-$VER.iso"
 }
 
 mkdir -p "$OUT" "$LIVE"
+# 必须清空 out/：workflow 遍历 out/ 上传，残留旧 ISO 会被一起切片并 clobber 到 Release。
 rm -rf "${OUT:?}"/*
 build_edition huanjing  "幻境版" tianshu-huanjing.list.chroot
 build_edition qingliang "轻量版" tianshu-qingliang.list.chroot

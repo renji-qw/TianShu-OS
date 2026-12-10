@@ -1,6 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2025-2026 紫枢联合组织 / TianShu OS Project
 // 硬件级架构：黑板共享内存 + 四组独立状态机 + 中断式事件驱动
+//!
+//! 职责：天枢 core 运行时入口——中宫黑板（`Blackboard`）加四象阵线程，
+//! 由 mpsc 中断链把「计算组判定」与「超度组回收」解耦。
+//!
+//! 四象阵归属：
+//!   - 青龙（采集组）：每 250ms 刷新 cpu/mem/io/load/temp，是黑板输入的**唯一写者**；
+//!   - 朱雀（计算组）：每 500ms 调用 `group_dynamics`，是五个输出字段的唯一写者；
+//!   - 白虎（动作组）：每 2s 读黑板，`trigger_cleanup` 为真时向清理通道发中断；
+//!   - 玄武（超度组）：阻塞在 `rx_cleanup` 上，收到中断对 `ReserveRegion` 做 MADV_DONTNEED。
+//!
+//! 黑板不变式：
+//!   - 六个输入字段理论值域 [0,1]（`cpu_temp` 除外，单位 ℃，钳到 [-40,150]）；
+//!   - 五个输出字段非负，`lambda` 另经 `sanitize` 钳到 [0,100]；
+//!   - 所有跨线程访问一律经 `Mutex<Blackboard>`，不得跨线程持有裸引用。
+//!
+//! 边界：K/λ/Π/I/X 的语义与常量只在本模块实现；native/ 的 C 侧只做外围与
+//! ABI 回显，不重写方程。五组算式是**有区分度的代数动力学递推**，不是
+//! 微分方程/ODE 数值解（见 evidence/dynamics-recheck.md）。
 
 use libc::{c_void, madvise, mlock, munlock, munmap, MADV_DONTNEED, MAP_FAILED};
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -70,6 +88,10 @@ const X_IO_GAIN: f32 = 30.0;
 const X_TRIGGER: f32 = 100.0;
 const MEM_WATERMARK: f32 = 0.90;
 
+/// 非有限值归零，其余钳到 [K_FLOOR, K_CEIL]。
+///
+/// 失败/退化语义：NaN、+∞、-∞ 一律返回 0.0（不 panic、不传播 NaN）。
+/// λ 复用本函数，故上界取 100（与 `LAMBDA_CEIL` 同值）。
 #[inline(always)]
 fn sanitize(v: f32) -> f32 {
     if v.is_nan() || v.is_infinite() {
@@ -80,6 +102,8 @@ fn sanitize(v: f32) -> f32 {
 }
 
 // ================= 1. 大黑板 (Blackboard / 共享 SRAM) =================
+/// 中宫黑板：字段分为「遥测输入 / 动力学输出 / 事件指令」三组。
+/// 写者约定见模块头；跨线程共享由外层 `Arc<Mutex<..>>` 保证，结构体本身不含锁。
 struct Blackboard {
     // --- 第一组：遥测输入 ---
     pub dt: f32,
@@ -120,6 +144,9 @@ impl Blackboard {
 }
 
 // ================= 2. 内存保护层 (防炸机制) =================
+/// 预留区：匿名私有映射 + 尝试 mlock，用于高压时整块归还物理页。
+/// 失败语义：长度为 0 或 mmap 失败返回 None；mlock 失败仅降级（`locked=false`），
+/// 不视为致命错误。`Drop` 负责 munlock（若已锁）与 munmap。
 struct ReserveRegion {
     ptr: *mut u8,
     len: usize,
@@ -131,6 +158,8 @@ impl ReserveRegion {
         if len == 0 {
             return None;
         }
+        // SAFETY: mmap 以匿名私有映射申请 len 字节，参数组合合法；返回值在
+        // 下方与 MAP_FAILED 比较后才使用，失败路径不会解引用该指针。
         let ptr = unsafe {
             libc::mmap(
                 std::ptr::null_mut(),
@@ -144,6 +173,8 @@ impl ReserveRegion {
         if ptr as *mut c_void == MAP_FAILED {
             return None;
         }
+        // SAFETY: ptr 已确认不是 MAP_FAILED，且长度为本次映射的 len；
+        // mlock 失败只影响常驻性，不产生别名或越界访问。
         let locked = unsafe { mlock(ptr as *const c_void, len) } == 0;
         Some(Self { ptr, len, locked })
     }
@@ -152,6 +183,9 @@ impl ReserveRegion {
         if self.len == 0 {
             return;
         }
+        // SAFETY: 指针与长度来自本结构持有的 mmap 区域，未释放前有效；
+        // MADV_DONTNEED 只丢弃物理页，虚拟地址仍可再次访问（读回零页）。
+        // INVARIANT: 调用后 `locked` 置 false，因为页已归还、锁不再覆盖原内容。
         unsafe {
             madvise(self.ptr as *mut c_void, self.len, MADV_DONTNEED);
         }
@@ -168,6 +202,8 @@ impl Drop for ReserveRegion {
         if self.ptr.is_null() || self.ptr as *mut c_void == MAP_FAILED {
             return;
         }
+        // SAFETY: Drop 中指针仍为本结构所有；locked 为真时与 new() 的 mlock
+        // 成对，munmap 长度与 mmap 一致，且此后再无访问。
         unsafe {
             if self.locked {
                 munlock(self.ptr as *const c_void, self.len);
@@ -177,6 +213,8 @@ impl Drop for ReserveRegion {
     }
 }
 
+/// 读取 `TIANSHU_RESERVE_MB`（默认 64，上限 1024）并换算为字节。
+/// 非法值或缺失时回退默认；上限防止误配置把整机内存锁死。
 fn reserve_bytes_from_env() -> usize {
     let mb = std::env::var("TIANSHU_RESERVE_MB")
         .ok()
@@ -188,6 +226,11 @@ fn reserve_bytes_from_env() -> usize {
 
 // ================= 3. 独立计算函数 (只操作黑板) =================
 
+/// 推进一帧动力学：读输入字段，写回 K/λ/Π/I/X 与清理触发位。
+///
+/// 纯内存计算，不做 I/O、不阻塞，由计算组在持锁状态下调用。
+/// INVARIANT: k_val∈[0.12,0.92]；lambda∈[0,100]；pi≥0；glia_x≥0；
+///            trigger_cleanup 只由「X 超阈值」或「mem 过水位」两路置位。
 fn group_dynamics(board: &mut Blackboard) {
     // 方程 1：宏观压力指数 K（4 实测输入 + 1 基线项，分母与项数对齐）
     board.k_val =
@@ -222,7 +265,9 @@ fn group_dynamics(board: &mut Blackboard) {
     board.trigger_cleanup = board.glia_x > X_TRIGGER || board.mem_usage > MEM_WATERMARK;
 }
 
-// 获取 CPU 温度辅助函数
+/// 从 sysinfo 组件中挑一个 CPU 温度传感器（coretemp/k10temp/tctl/package）。
+///
+/// @return 摄氏度；无匹配、读数非有限或 ≤0 时回退 45.0，最终钳到 [-40,150]。
 fn pick_cpu_temp(comps: &Components) -> f32 {
     let raw = comps
         .list()
@@ -250,6 +295,7 @@ struct CpuTimes {
 
 /// 解析 /proc/stat 首行 "cpu ..." 的累积 jiffies，返回 (total, iowait)。
 /// 字段序：user nice system idle iowait irq softirq steal [guest guest_nice]
+/// @return None：无 "cpu " 行或字段不足 4 个（内核格式异常）。
 fn parse_cpu_times(stat: &str) -> Option<CpuTimes> {
     let line = stat.lines().find(|l| l.starts_with("cpu "))?;
     let nums: Vec<f64> = line
@@ -266,6 +312,7 @@ fn parse_cpu_times(stat: &str) -> Option<CpuTimes> {
 }
 
 /// 由两次 CPU 时间快照求 io 使用率 = iowait 增量 / 总增量，钳到 [0,1]。
+/// @return 0.0：总增量 ≤0（无时间推进或计数器回绕），避免除零与抖动。
 fn io_usage_from_delta(prev: CpuTimes, cur: CpuTimes) -> f32 {
     let d_total = cur.total - prev.total;
     if d_total <= 0.0 {
@@ -405,7 +452,9 @@ fn main() {
     log::info!("【天枢退出】所有线程安全结束，物理内存已释放。");
 }
 
-// ================= 单元测试：五组动力学方程（纯函数，不依赖 sysinfo/线程） =================
+// ================= 单元测试：动力学递推（纯函数，不依赖 sysinfo/线程） =================
+// 断言口径：只测「行为与契约」（单调性、区分度、双路可独立触发），
+// 不复算同一条公式当期望值；数值细节以常量为准。
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -420,6 +469,7 @@ mod tests {
         b
     }
 
+    // 契约：非有限输入必须归零，超界必须钳位，合法值原样返回。
     #[test]
     fn sanitize_handles_non_finite_and_clamps() {
         assert_eq!(sanitize(f32::NAN), 0.0);
@@ -432,6 +482,7 @@ mod tests {
 
     // ===== 性质测试：断言「对输入有区分度 / 行为」，不复算同一公式 =====
 
+    // 行为：四项输入单独抬高都应使 K 上升（含此前恒 0 的 io）。
     #[test]
     fn k_responds_to_each_input() {
         // 固定其余输入，单独抬高一项，K 必须可见上升（含 io）。
@@ -457,6 +508,7 @@ mod tests {
         }
     }
 
+    // 行为：cpu 越过超载阈值后 λ 必须上升。
     #[test]
     fn lambda_rises_with_cpu_overload() {
         let mut idle = board(0.1, 0.1, 0.1, 0.1, 0.5);
@@ -473,6 +525,7 @@ mod tests {
         );
     }
 
+    // 行为：io 越过超载阈值后 λ 必须上升。
     #[test]
     fn lambda_rises_with_io_overload() {
         let mut idle = board(0.1, 0.1, 0.1, 0.1, 0.5);
@@ -489,6 +542,7 @@ mod tests {
         );
     }
 
+    // 行为：温度必须真正进方程（高温抬高 λ）。
     #[test]
     fn lambda_rises_with_temperature() {
         let mut cool = board(0.2, 0.2, 0.2, 0.2, 0.5);
@@ -507,6 +561,7 @@ mod tests {
         );
     }
 
+    // 行为：Π 不得恒常，且随压力升高而下降。
     #[test]
     fn pi_varies_with_load_and_drops_under_stress() {
         let mut low = board(0.05, 0.05, 0.05, 0.05, 0.5);
@@ -529,6 +584,7 @@ mod tests {
         );
     }
 
+    // 行为：固定 dt 下 I 仍随负载变化（不再是 dt 的单值函数）。
     #[test]
     fn memory_i_varies_with_load_at_fixed_dt() {
         let dt = 0.5;
@@ -546,6 +602,7 @@ mod tests {
         );
     }
 
+    // 行为：X 对 io 压力有响应，不恒为常数。
     #[test]
     fn glia_x_responds_to_io_not_constant() {
         let mut a = board(0.2, 0.2, 0.0, 0.2, 0.5);
@@ -560,6 +617,7 @@ mod tests {
         );
     }
 
+    // 契约：mem 未过水位时，X 路可独立点亮清理。
     #[test]
     fn cleanup_triggers_on_io_stress_without_mem_watermark() {
         let mut b = board(0.2, 0.3, 0.95, 0.2, 0.5);
@@ -572,6 +630,7 @@ mod tests {
         );
     }
 
+    // 契约：X 未达阈值时，mem 水位路可独立点亮清理（双路解耦）。
     #[test]
     fn cleanup_triggers_on_mem_watermark_alone() {
         let mut b = board(0.2, 0.95, 0.0, 0.2, 0.5);
@@ -584,6 +643,7 @@ mod tests {
         );
     }
 
+    // 契约：常规负载下两路都不触发，避免误回收。
     #[test]
     fn no_cleanup_under_normal_load() {
         let mut b = board(0.1, 0.4, 0.1, 0.1, 0.5);
@@ -593,6 +653,7 @@ mod tests {
 
     // ===== io 采集解析（纯函数） =====
 
+    // 契约：iowait 增量 / 总增量即 io 占比（30/100 ⇒ 0.30）。
     #[test]
     fn io_usage_parses_iowait_delta() {
         let prev = parse_cpu_times("cpu  100 0 100 700 100 0 0 0 0 0\n").unwrap();
@@ -602,6 +663,7 @@ mod tests {
         assert!((io - 0.30).abs() < 1e-4, "io={}", io);
     }
 
+    // 契约：两次快照相同（无时间推进）时返回 0，不产生 NaN。
     #[test]
     fn io_usage_zero_when_no_elapsed() {
         let t = parse_cpu_times("cpu  100 0 100 700 100 0 0 0 0 0\n").unwrap();

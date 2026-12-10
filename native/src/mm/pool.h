@@ -1,5 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 紫枢联合组织 (Zishu Alliance)
+ *
+ * 职责：静态内存池类型与接口声明。
+ * 所属层：mm
  */
 #ifndef TS_MM_POOL_H
 #define TS_MM_POOL_H

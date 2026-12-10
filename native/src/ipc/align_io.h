@@ -1,5 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 紫枢联合组织 (Zishu Alliance)
+ *
+ * 职责：align 工具 I/O 接口声明。
+ * 所属层：ipc
  */
 #ifndef TS_IPC_ALIGN_IO_H
 #define TS_IPC_ALIGN_IO_H

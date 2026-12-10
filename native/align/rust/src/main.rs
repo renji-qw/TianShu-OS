@@ -4,10 +4,17 @@
 // Rust 侧 ABI 镜像：由 native/include/tianshu.h 的 TS_Blackboard 一次性生成
 // 并在 ALIGN.md 登记（构建期无 bindgen 时采用一次性生成，禁止手写第二份常量）。
 // 只做 ABI 反序列化回显，逐字段数值契约与 C 侧 align_dump 比对（容差 1e-6）。
+//!
+//! 契约：布局由 `native/include/tianshu.h` 的 `TS_Blackboard` 一次性生成并登记
+//! 于 ALIGN.md；本工具不运行任何动力学方程，也不作为算法等价证据。字段增删/
+//! 改序必须同步头文件与 evidence/align_input.bin，否则 align_test 逐字段 diff 失败。
+
 use std::env;
 use std::fs;
 use std::io::{self, Write};
 
+/// `TS_Blackboard` 的 Rust 镜像：11×f32 + 1×u8 + 3 字节填充，小端、4 字节对齐，共 48B。
+/// 字段顺序即 C 侧内存顺序，`_pad` 只为对齐，不含语义。
 #[repr(C)]
 #[derive(Copy, Clone)]
 struct TsBlackboard {

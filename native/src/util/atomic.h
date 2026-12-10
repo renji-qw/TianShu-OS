@@ -1,5 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 紫枢联合组织 (Zishu Alliance)
+ *
+ * 职责：原子计数类型与接口声明。
+ * 所属层：util
  */
 #ifndef TS_UTIL_ATOMIC_H
 #define TS_UTIL_ATOMIC_H

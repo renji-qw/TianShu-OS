@@ -1,5 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 紫枢联合组织 (Zishu Alliance)
+ *
+ * 职责：配置解析接口声明。
+ * 所属层：codec
  */
 #ifndef TS_CODEC_CONFIG_H
 #define TS_CODEC_CONFIG_H

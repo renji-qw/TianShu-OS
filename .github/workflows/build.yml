@@ -1,3 +1,7 @@
+# 天枢 OS — CI：构建双版 ISO → 按 2G 上限切片 → 上传 Release。
+# 触发：push（任意分支）+ 手动 workflow_dispatch。
+# 产物：构建容器内 out/*.iso.xz；切片后上传到 tag v1.0.3-beta 的 Release。
+# 注意：TAG 与 scripts/ci-build.sh 的 VER、core/Cargo.toml 版本值必须同值。
 name: Build
 on: [workflow_dispatch, push]
 permissions: { contents: write }
@@ -25,6 +29,7 @@ jobs:
           LIMIT=1990000000
           TWO_G=3980000000   # 两片各自 <2G 的上限（3.98GB）
 
+          # 以下是发布闸门：切片与容量保护都在这里，不能省，否则会 502/超限。
           # Release 单资产上限 2G。超 1.99GB 的镜像强制切成恰好两片（均分），
           # 每片必 <2G；超过 3.98G 的镜像直接报错，杜绝切片失控成三片以上。
           while IFS= read -r -d '' f; do
