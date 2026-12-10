@@ -33,3 +33,26 @@
 - 已知偏差：镜像体积（幻境版 2.8G / 轻量版 2.0G）超"克制 1.5GB"目标——既有包清单决定，本轮白名单仅改版本值，未动包清单。
 - 存量基线：core 的 fmt(clippy) 红灯为改动前既有，非本轮引入；yamllint strict 5 项为存量格式，relaxed 通过。
 - CMake `project(VERSION)` 不接受 `1.0.3-beta` 后缀 → 数值部分 `1.0.3` + TS_VERSION 变量 `1.0.3-beta`，已标注。
+
+## 动力学修复（本轮 2026-12-11，仅 core/src/main.rs）
+
+> 本节为本轮新增；上表 1~17 项结论不回退、不改写。
+
+| # | 复核项 | 结论 | 证据 |
+|---|---|---|---|
+| D1 | 五式实为代数/闭式函数，注释曾自称「微积分方程」 | 确认（只改注释口径为「递推」，README 叙事未动） | `core/src/main.rs` group_dynamics |
+| D2 | 采集线程漏写 io_usage、cpu_temp 只进日志 | 已修：io 由 `/proc/stat` iowait 增量实写；temp 进 λ 热痛觉项 | `parse_cpu_times` / `io_usage_from_delta` / `over_temp` |
+| D3 | Π 恒 1（raw_pi 恒 < 1） | 已修：`Π=10·(1-K)/(1+λ/50)`，值域≈[0.27,8.8] | 测试 `pi_varies_with_load_and_drops_under_stress` |
+| D4 | Π 恒 1 ⇒ I 退化为只随 dt | 已修：I 依赖 Π，随负载变 | 测试 `memory_i_varies_with_load_at_fixed_dt` |
+| D5 | X 的 σ 项恒被截、X≤36、>100 永不成立 | 已修：X 用内存+IO 压力，值域[0,324]，阈值 100 可达 | 测试 `glia_x_responds_to_io_not_constant` |
+| D6 | 旧单测同公式自证；eq5 trigger 实为 mem 路 | 已替换为性质断言（比较相对变化，不复算公式） | `core/src/main.rs` tests 模块 |
+| D7 | align_test 只回显不跑方程；内嵌 glia_x=121 超运行上限 | 确认，未改（仅 ABI 回显） | `native/tests/align_test.c:36` |
+| D8 | 清理双路（X 路 / mem 水位路）可分别点亮 | 通过 | `cleanup_triggers_on_io_stress_without_mem_watermark` + `cleanup_triggers_on_mem_watermark_alone` |
+| D9 | `cargo fmt --check` / `clippy -D warnings` / `test` | 全绿 13/13，clippy 0 警告 | 本轮校验输出 |
+
+动力学新增未覆盖项（不写成既成事实）：
+
+- 方程仍是**有区分度的动力学递推**，不是严格微积分/ODE 数值解。
+- README「手推五组微积分动力学方程」叙事未裁定、未改写。
+- io 采集依赖 Linux `/proc/stat`；非 Linux 平台该值回退 0。
+- `align_test` 仍只是 ABI 回显，未作为算法等价证据。

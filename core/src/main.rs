@@ -10,10 +10,65 @@ use std::thread;
 use std::time::{Duration, Instant};
 use sysinfo::{Components, System};
 
-// ================= 常量 =================
+// ================= 动力学常量（量纲 / 推导 / 值域见各条） =================
+// 所有阈值集中于此，方程体内不得再出现魔法数。
+
+/// K 宏观压力指数：K = (cpu + mem + io + load + K_IDLE_BASELINE) / K_TERM_COUNT
+/// 量纲：无量纲（四个输入均为 0..1 使用率）
+/// K_IDLE_BASELINE = 0.6：完全空闲时的基线压力（原 0.5+0.1 两常数项的等效合项）
+/// K_TERM_COUNT = 5：4 个实测输入 + 1 个基线项，分母与加数个数对齐
+/// 值域：[(0.6+0)/5, (0.6+4)/5] = [0.12, 0.92]
+const K_IDLE_BASELINE: f32 = 0.6;
+const K_TERM_COUNT: f32 = 5.0;
+
+/// sanitize 全局钳位（λ 复用）：[K_FLOOR, K_CEIL]
 const K_FLOOR: f32 = 0.0;
 const K_CEIL: f32 = 100.0;
 const LAMBDA_INIT: f32 = 50.0;
+
+/// λ 痛觉退让：lambda = decay(lambda) + PAIN_GAIN · Σ over*
+/// LAMBDA_DECAY 量纲 1/s（配 dt 秒）；0.05 对应半衰期 ≈ ln2/0.05 ≈ 13.9 s
+/// PAIN_GAIN = 20：每单位超载量的痛觉增益（无量纲）
+/// 0.8 / 0.8 / 0.8：cpu / mem / io 使用率超过此值算「超载」
+const LAMBDA_DECAY: f32 = 0.05;
+const LAMBDA_CEIL: f32 = 100.0;
+const PAIN_GAIN: f32 = 20.0;
+const PAIN_CPU_THRESHOLD: f32 = 0.8;
+const PAIN_MEM_THRESHOLD: f32 = 0.8;
+const PAIN_IO_THRESHOLD: f32 = 0.8;
+/// 热痛觉：(temp - TEMP_COMFORT_C) / TEMP_PAIN_SPAN 的正部计入
+/// TEMP_COMFORT_C = 70 ℃ 起算；TEMP_PAIN_SPAN = 30 ℃ 线性到 1（70→100 ℃）
+const TEMP_COMFORT_C: f32 = 70.0;
+const TEMP_PAIN_SPAN: f32 = 30.0;
+
+/// Π 涌现权重：Π = PI_BASE · (1 - K) / (1 + λ / PI_LAMBDA_REF)，下界 PI_FLOOR
+/// PI_BASE = 10：权重幅值；PI_LAMBDA_REF = 50（= LAMBDA_INIT）使 λ=50 时权重减半
+/// PI_FLOOR = 0：权重非负（原 max(1.0) 下限与量纲不符，会把权重压成常数）
+/// 值域：K∈[0.12,0.92]、λ∈[0,100] ⇒ Π∈[10·0.08/3, 10·0.88/1] ≈ [0.27, 8.8]
+const PI_BASE: f32 = 10.0;
+const PI_LAMBDA_REF: f32 = 50.0;
+const PI_FLOOR: f32 = 0.0;
+
+/// I 海马体预测：I = Π · decay · ln(1/max(dt, I_MIN_DT) + 1)，沿用同一衰减率
+const I_DECAY: f32 = 0.05;
+const I_MIN_DT: f32 = 0.1; // dt 下限(s)，防 1/dt 爆炸
+
+/// X 小胶质细胞激活：x_base = mem_pressure + io_pressure；X = x_base²
+/// mem_pressure = (mem · X_MEM_GB - X_MEM_THRESHOLD_GB).max(0)，单位 GB
+/// io_pressure = (io - X_IO_THRESHOLD).max(0) · X_IO_GAIN，无量纲
+/// X_MEM_GB = 16：整机内存假设(GB)；X_MEM_THRESHOLD_GB = 10：起算水位
+/// 值域：mem≤1 ⇒ mem_pressure≤6；io≤1 ⇒ io_pressure≤(1-0.6)·30 = 12
+///       x_base ≤ 18 ⇒ X ≤ 324
+const X_MEM_GB: f32 = 16.0;
+const X_MEM_THRESHOLD_GB: f32 = 10.0;
+const X_IO_THRESHOLD: f32 = 0.6;
+const X_IO_GAIN: f32 = 30.0;
+
+/// 清理触发阈值（均落在真实值域内）
+/// X_TRIGGER = 100：X 达 100（对应 x_base ≥ 10，io 主导可达）；落在 [0,324] 内
+/// MEM_WATERMARK = 0.90：mem 水位直触，独立于 X
+const X_TRIGGER: f32 = 100.0;
+const MEM_WATERMARK: f32 = 0.90;
 
 #[inline(always)]
 fn sanitize(v: f32) -> f32 {
@@ -134,42 +189,37 @@ fn reserve_bytes_from_env() -> usize {
 // ================= 3. 独立计算函数 (只操作黑板) =================
 
 fn group_dynamics(board: &mut Blackboard) {
-    // 方程 1：宏观 K 值
-    let kc = board.cpu_usage;
-    let kg = 0.5;
-    let kr = board.mem_usage;
-    let kr1 = board.io_usage;
-    let kr2 = board.load_avg;
-    let kn = 0.1;
-    board.k_val = (kc + kg + kr + kr1 + kr2 + kn) / 5.0;
+    // 方程 1：宏观压力指数 K（4 实测输入 + 1 基线项，分母与项数对齐）
+    board.k_val =
+        (board.cpu_usage + board.mem_usage + board.io_usage + board.load_avg + K_IDLE_BASELINE)
+            / K_TERM_COUNT;
 
-    // 方程 2：痛觉退让 λ
-    let delta_p = 20.0
-        * ((board.cpu_usage - 0.8).max(0.0)
-            + (board.mem_usage - 0.8).max(0.0)
-            + (board.io_usage - 0.8).max(0.0));
-    let decayed_lambda = board.lambda * (-0.05 * board.dt).exp();
-    board.lambda = sanitize((decayed_lambda + delta_p).min(100.0));
+    // 方程 2：痛觉退让 λ（保留衰减递推；超载 + 热痛觉注入）
+    let over_cpu = (board.cpu_usage - PAIN_CPU_THRESHOLD).max(0.0);
+    let over_mem = (board.mem_usage - PAIN_MEM_THRESHOLD).max(0.0);
+    let over_io = (board.io_usage - PAIN_IO_THRESHOLD).max(0.0);
+    let over_temp = ((board.cpu_temp - TEMP_COMFORT_C) / TEMP_PAIN_SPAN).max(0.0);
+    let delta_p = PAIN_GAIN * (over_cpu + over_mem + over_io + over_temp);
+    let decayed_lambda = board.lambda * (-LAMBDA_DECAY * board.dt).exp();
+    board.lambda = sanitize((decayed_lambda + delta_p).min(LAMBDA_CEIL));
 
-    // 方程 3：涌现权重 Π
-    let beta = 1.0 - board.cpu_usage;
-    let alpha = board.load_avg.min(1.0);
-    let raw_pi = board.k_val * beta * (1.0 - alpha) - board.lambda;
-    board.pi = raw_pi.max(1.0);
+    // 方程 3：涌现权重 Π（随 K、λ 上升而下降；下界 0，量纲相符）
+    let raw_pi = PI_BASE * (1.0 - board.k_val) / (1.0 + board.lambda / PI_LAMBDA_REF);
+    board.pi = raw_pi.max(PI_FLOOR);
 
-    // 方程 4：海马体预测 I
-    let freq = 1.0 / board.dt.max(0.1);
-    let decayed_pi = board.pi * (-0.05 * board.dt).exp();
+    // 方程 4：海马体预测 I（依赖 Π，故随负载而变，不再只随 dt）
+    let freq = 1.0 / board.dt.max(I_MIN_DT);
+    let decayed_pi = board.pi * (-I_DECAY * board.dt).exp();
     board.memory_i = decayed_pi * (freq + 1.0).ln();
 
-    // 方程 5：小胶质细胞 X
-    let w_gb = board.mem_usage * 16.0;
-    let sigma = board.dt * board.cpu_usage;
-    let x_base = (w_gb - 10.0).max(0.0) + (sigma - 5.0).max(0.0);
-    board.glia_x = x_base.powi(2) * 1.0;
+    // 方程 5：小胶质细胞 X（内存 + IO 压力，平方放大）
+    let mem_pressure = (board.mem_usage * X_MEM_GB - X_MEM_THRESHOLD_GB).max(0.0);
+    let io_pressure = (board.io_usage - X_IO_THRESHOLD).max(0.0) * X_IO_GAIN;
+    let x_base = mem_pressure + io_pressure;
+    board.glia_x = x_base * x_base;
 
-    // 状态判定
-    board.trigger_cleanup = board.glia_x > 100.0 || board.mem_usage > 0.90;
+    // 清理判定：X 路 OR mem 水位路（两条独立路径，各可单独点亮）
+    board.trigger_cleanup = board.glia_x > X_TRIGGER || board.mem_usage > MEM_WATERMARK;
 }
 
 // 获取 CPU 温度辅助函数
@@ -189,6 +239,39 @@ fn pick_cpu_temp(comps: &Components) -> f32 {
         .filter(|t| t.is_finite() && *t > 0.0)
         .unwrap_or(45.0);
     raw.clamp(-40.0, 150.0)
+}
+
+// ================= io 压力采集（/proc/stat 的 iowait 增量） =================
+#[derive(Clone, Copy, Default)]
+struct CpuTimes {
+    total: f64,
+    iowait: f64,
+}
+
+/// 解析 /proc/stat 首行 "cpu ..." 的累积 jiffies，返回 (total, iowait)。
+/// 字段序：user nice system idle iowait irq softirq steal [guest guest_nice]
+fn parse_cpu_times(stat: &str) -> Option<CpuTimes> {
+    let line = stat.lines().find(|l| l.starts_with("cpu "))?;
+    let nums: Vec<f64> = line
+        .split_whitespace()
+        .skip(1)
+        .filter_map(|s| s.parse::<f64>().ok())
+        .collect();
+    if nums.len() < 4 {
+        return None;
+    }
+    let total: f64 = nums.iter().take(8).sum();
+    let iowait = *nums.get(4).unwrap_or(&0.0);
+    Some(CpuTimes { total, iowait })
+}
+
+/// 由两次 CPU 时间快照求 io 使用率 = iowait 增量 / 总增量，钳到 [0,1]。
+fn io_usage_from_delta(prev: CpuTimes, cur: CpuTimes) -> f32 {
+    let d_total = cur.total - prev.total;
+    if d_total <= 0.0 {
+        return 0.0;
+    }
+    ((cur.iowait - prev.iowait) / d_total).clamp(0.0, 1.0) as f32
 }
 
 // ================= 4. 主控总线 (线程调度与中断触发) =================
@@ -219,6 +302,9 @@ fn main() {
         let mut sys = System::new_all();
         let mut comps = Components::new_with_refreshed_list();
         let mut last_time = Instant::now();
+        // io 压力基线：首次 /proc/stat 快照
+        let mut prev_cpu =
+            parse_cpu_times(&std::fs::read_to_string("/proc/stat").unwrap_or_default());
 
         while r1.load(Ordering::SeqCst) {
             let _ = catch_unwind(AssertUnwindSafe(|| {
@@ -229,6 +315,10 @@ fn main() {
                 let now = Instant::now();
                 let dt = now.duration_since(last_time).as_secs_f32();
                 last_time = now;
+
+                // 锁外读取 /proc/stat，避免持锁做 I/O
+                let stat_now =
+                    parse_cpu_times(&std::fs::read_to_string("/proc/stat").unwrap_or_default());
 
                 // 写入黑板（短暂加锁）
                 let mut b = b1.lock().unwrap_or_else(|e| e.into_inner());
@@ -241,6 +331,12 @@ fn main() {
                 };
                 b.load_avg = (sysinfo::System::load_average().one / 8.0).min(1.0) as f32;
                 b.cpu_temp = pick_cpu_temp(&comps);
+                // io_usage：本次与上次快照的 iowait 增量占比；无增量则保留旧值
+                if let (Some(prev), Some(cur)) = (prev_cpu, stat_now) {
+                    b.io_usage = io_usage_from_delta(prev, cur);
+                }
+                drop(b);
+                prev_cpu = stat_now;
             }));
             thread::sleep(Duration::from_millis(250));
         }
@@ -334,69 +430,181 @@ mod tests {
         assert_eq!(sanitize(42.5), 42.5);
     }
 
+    // ===== 性质测试：断言「对输入有区分度 / 行为」，不复算同一公式 =====
+
     #[test]
-    fn eq1_k_value_is_average_of_inputs() {
-        let mut b = board(0.5, 0.4, 0.3, 0.2, 0.1);
-        group_dynamics(&mut b);
-        let expected = (0.5 + 0.5 + 0.4 + 0.3 + 0.2 + 0.1) / 5.0;
-        assert!((b.k_val - expected).abs() < 1e-6, "k_val={}", b.k_val);
+    fn k_responds_to_each_input() {
+        // 固定其余输入，单独抬高一项，K 必须可见上升（含 io）。
+        let base = {
+            let mut b = board(0.2, 0.2, 0.2, 0.2, 0.5);
+            group_dynamics(&mut b);
+            b.k_val
+        };
+        for (name, b) in [
+            ("cpu", board(0.9, 0.2, 0.2, 0.2, 0.5)),
+            ("mem", board(0.2, 0.9, 0.2, 0.2, 0.5)),
+            ("io", board(0.2, 0.2, 0.9, 0.2, 0.5)),
+            ("load", board(0.2, 0.2, 0.2, 0.9, 0.5)),
+        ] {
+            let mut b = b;
+            group_dynamics(&mut b);
+            assert!(
+                b.k_val > base + 0.05,
+                "K 应随 {name} 上升: base={} got={}",
+                base,
+                b.k_val
+            );
+        }
     }
 
     #[test]
-    fn eq2_lambda_decays_when_no_pain() {
-        let mut b = board(0.1, 0.1, 0.1, 0.0, 1.0);
-        group_dynamics(&mut b);
-        let expected = (LAMBDA_INIT * (-0.05 * 1.0_f32).exp()).min(100.0);
-        assert!((b.lambda - expected).abs() < 1e-4, "lambda={}", b.lambda);
-        assert!(b.lambda < LAMBDA_INIT);
-    }
-
-    #[test]
-    fn eq2_lambda_rises_with_pain() {
-        let mut b = board(1.0, 1.0, 1.0, 0.0, 0.001);
-        group_dynamics(&mut b);
-        // 三项各超 0.2 → delta_p = 20*0.6 = 12
-        assert!(b.lambda > 50.0, "lambda={}", b.lambda);
-        assert!(b.lambda <= 100.0);
-    }
-
-    #[test]
-    fn eq3_pi_never_below_one() {
-        let mut b = board(0.0, 0.0, 0.0, 0.0, 0.1);
-        group_dynamics(&mut b);
-        assert!(b.pi >= 1.0, "pi={}", b.pi);
-    }
-
-    #[test]
-    fn eq4_memory_i_uses_decayed_pi_and_log_freq() {
-        let mut b = board(0.0, 0.0, 0.0, 0.0, 0.1);
-        group_dynamics(&mut b);
-        let expected = b.pi * (-0.05 * 0.1_f32).exp() * ((1.0 / 0.1_f32) + 1.0).ln();
+    fn lambda_rises_with_cpu_overload() {
+        let mut idle = board(0.1, 0.1, 0.1, 0.1, 0.5);
+        idle.lambda = 10.0;
+        group_dynamics(&mut idle);
+        let mut hot = board(1.0, 0.1, 0.1, 0.1, 0.5);
+        hot.lambda = 10.0;
+        group_dynamics(&mut hot);
         assert!(
-            (b.memory_i - expected).abs() < 1e-4,
-            "memory_i={}",
-            b.memory_i
+            hot.lambda > idle.lambda,
+            "cpu 超载应抬高 λ: idle={} hot={}",
+            idle.lambda,
+            hot.lambda
         );
     }
 
     #[test]
-    fn eq5_glia_x_and_cleanup_flag() {
-        let mut b = board(1.0, 0.95, 0.0, 0.0, 0.1);
-        group_dynamics(&mut b);
-        let w_gb: f32 = 0.95 * 16.0;
-        let x_base = (w_gb - 10.0).max(0.0_f32) + (0.1_f32 * 1.0 - 5.0).max(0.0_f32);
+    fn lambda_rises_with_io_overload() {
+        let mut idle = board(0.1, 0.1, 0.1, 0.1, 0.5);
+        idle.lambda = 10.0;
+        group_dynamics(&mut idle);
+        let mut hot = board(0.1, 0.1, 1.0, 0.1, 0.5);
+        hot.lambda = 10.0;
+        group_dynamics(&mut hot);
         assert!(
-            (b.glia_x - x_base.powi(2)).abs() < 1e-3,
-            "glia_x={}",
+            hot.lambda > idle.lambda,
+            "io 超载应抬高 λ: idle={} hot={}",
+            idle.lambda,
+            hot.lambda
+        );
+    }
+
+    #[test]
+    fn lambda_rises_with_temperature() {
+        let mut cool = board(0.2, 0.2, 0.2, 0.2, 0.5);
+        cool.lambda = 10.0;
+        cool.cpu_temp = 45.0;
+        group_dynamics(&mut cool);
+        let mut hot = board(0.2, 0.2, 0.2, 0.2, 0.5);
+        hot.lambda = 10.0;
+        hot.cpu_temp = 100.0;
+        group_dynamics(&mut hot);
+        assert!(
+            hot.lambda > cool.lambda,
+            "高温应抬高 λ（温度须进方程）: cool={} hot={}",
+            cool.lambda,
+            hot.lambda
+        );
+    }
+
+    #[test]
+    fn pi_varies_with_load_and_drops_under_stress() {
+        let mut low = board(0.05, 0.05, 0.05, 0.05, 0.5);
+        low.lambda = 1.0;
+        group_dynamics(&mut low);
+        let mut high = board(0.95, 0.95, 0.95, 0.95, 0.5);
+        high.lambda = 90.0;
+        group_dynamics(&mut high);
+        assert!(
+            (low.pi - high.pi).abs() > 0.1,
+            "Π 不应恒定: low={} high={}",
+            low.pi,
+            high.pi
+        );
+        assert!(
+            low.pi > high.pi,
+            "负载升高应降低 Π: low={} high={}",
+            low.pi,
+            high.pi
+        );
+    }
+
+    #[test]
+    fn memory_i_varies_with_load_at_fixed_dt() {
+        let dt = 0.5;
+        let mut low = board(0.05, 0.05, 0.05, 0.05, dt);
+        low.lambda = 1.0;
+        group_dynamics(&mut low);
+        let mut high = board(0.95, 0.95, 0.95, 0.95, dt);
+        high.lambda = 90.0;
+        group_dynamics(&mut high);
+        assert!(
+            (low.memory_i - high.memory_i).abs() > 0.05,
+            "固定 dt 下 I 应随负载变: low={} high={}",
+            low.memory_i,
+            high.memory_i
+        );
+    }
+
+    #[test]
+    fn glia_x_responds_to_io_not_constant() {
+        let mut a = board(0.2, 0.2, 0.0, 0.2, 0.5);
+        group_dynamics(&mut a);
+        let mut b = board(0.2, 0.2, 0.9, 0.2, 0.5);
+        group_dynamics(&mut b);
+        assert!(
+            b.glia_x > a.glia_x + 1.0,
+            "io 压力应抬高 X: a={} b={}",
+            a.glia_x,
             b.glia_x
         );
-        assert!(b.trigger_cleanup, "mem>0.90 应触发清理");
     }
 
     #[test]
-    fn eq5_no_cleanup_under_normal_load() {
-        let mut b = board(0.1, 0.5, 0.1, 0.1, 0.1);
+    fn cleanup_triggers_on_io_stress_without_mem_watermark() {
+        let mut b = board(0.2, 0.3, 0.95, 0.2, 0.5);
+        group_dynamics(&mut b);
+        assert!(b.mem_usage < 0.90, "前提: mem 未过水位");
+        assert!(
+            b.trigger_cleanup,
+            "高 io 应经 X 触发清理（X 独立路径）: glia_x={}",
+            b.glia_x
+        );
+    }
+
+    #[test]
+    fn cleanup_triggers_on_mem_watermark_alone() {
+        let mut b = board(0.2, 0.95, 0.0, 0.2, 0.5);
+        group_dynamics(&mut b);
+        assert!(b.trigger_cleanup, "mem 过水位应触发: glia_x={}", b.glia_x);
+        assert!(
+            b.glia_x <= 100.0,
+            "此例 X 未达阈值，证明走的是 mem 路: glia_x={}",
+            b.glia_x
+        );
+    }
+
+    #[test]
+    fn no_cleanup_under_normal_load() {
+        let mut b = board(0.1, 0.4, 0.1, 0.1, 0.5);
         group_dynamics(&mut b);
         assert!(!b.trigger_cleanup, "低负载不应触发清理");
+    }
+
+    // ===== io 采集解析（纯函数） =====
+
+    #[test]
+    fn io_usage_parses_iowait_delta() {
+        let prev = parse_cpu_times("cpu  100 0 100 700 100 0 0 0 0 0\n").unwrap();
+        let cur = parse_cpu_times("cpu  120 0 110 740 130 0 0 0 0 0\n").unwrap();
+        // total 增量 = 1100-1000 = 100；iowait 增量 = 130-100 = 30 ⇒ 0.30
+        let io = io_usage_from_delta(prev, cur);
+        assert!((io - 0.30).abs() < 1e-4, "io={}", io);
+    }
+
+    #[test]
+    fn io_usage_zero_when_no_elapsed() {
+        let t = parse_cpu_times("cpu  100 0 100 700 100 0 0 0 0 0\n").unwrap();
+        assert_eq!(io_usage_from_delta(t, t), 0.0);
     }
 }
