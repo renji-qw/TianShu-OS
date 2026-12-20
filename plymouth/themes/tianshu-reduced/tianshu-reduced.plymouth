@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=天枢恒（精简）
+Description=低内存/老硬件/reduce-motion：跳过三段，仅天枢恒淡入
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/tianshu-reduced
+ScriptFile=/usr/share/plymouth/themes/tianshu-reduced/tianshu-reduced.script

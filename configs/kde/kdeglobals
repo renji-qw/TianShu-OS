@@ -11,6 +11,7 @@ activeFont=Noto Sans CJK SC,10,-1,5,50,0,0,0,0,0
 
 [KDE]
 AnimationSpeed=1
+AnimationDurationFactor=1.0
 LookAndFeelPackage=org.kde.breeze.desktop
 SingleClick=false
 WidgetStyle=Breeze

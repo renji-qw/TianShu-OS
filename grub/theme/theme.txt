@@ -1,0 +1,54 @@
+# 天枢恒 OS — GRUB 主题（紫罗兰静态，克制；字体用 GRUB 自带 Unifont，避免方块字）
+title-text: "TIANSHU HENG OS"
+title-font: "Unifont Regular 16"
+title-color: "#2C2C2C"
+desktop-image: "background.png"
+desktop-color: "#D8D1E6"
+terminal-font: "Unifont Regular 16"
+message-font: "Unifont Regular 16"
+message-color: "#2C2C2C"
+
+# 顶部标题（浅色留白处）
++ label {
+  left = 118
+  top = 46
+  width = 860
+  height = 30
+  align = "left"
+  text = "Serene · Resilient · Essential"
+  font = "Unifont Regular 16"
+  color = "#5A2E7A"
+}
+
+# 启动项：浅紫白 #E2D0E8，选中深紫 #5A2E7A 底 + 白字
++ boot_menu {
+  left = 15%
+  top = 43%
+  width = 70%
+  height = 42%
+  item_font = "Unifont Regular 16"
+  item_color = "#E2D0E8"
+  selected_item_font = "Unifont Regular 16"
+  selected_item_color = "#F5EFE6"
+  selected_item_pixmap_style = "select_*.png"
+  item_height = 34
+  item_padding = 8
+  item_spacing = 6
+  icon_width = 0
+  icon_height = 0
+  item_icon_space = 0
+}
+
++ progress_bar {
+  id = "__timeout__"
+  left = 15%
+  top = 88%
+  width = 70%
+  height = 10
+  font = "Unifont Regular 16"
+  text_color = "#5A2E7A"
+  fg_color = "#5A2E7A"
+  bg_color = "#E2D0E8"
+  border_color = "#CEC5DB"
+  text = "Booting in %d seconds..."
+}

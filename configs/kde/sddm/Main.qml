@@ -1,14 +1,29 @@
 import QtQuick 2.15
 import QtQuick.Controls 2.15
 import QtQuick.Layouts 1.15
-import QtQuick.Window 2.15 // 引入 Window 模块以获取屏幕尺寸
+import QtQuick.Window 2.15
 
-// TianShu OS — 极简无时钟登录界面（三阶紫罗兰毛玻璃卡片 + 官方 ceratopsian 壁纸）
+// 天枢恒 OS — 毛玻璃登录界面（三阶紫罗兰 + #5A2E7A 强调；动效统一 ease-out cubic、无回弹）
 Rectangle {
     id: root
-    // 动态获取当前屏幕的分辨率，完美适配任何显示器
     width: Screen.width
     height: Screen.height
+
+    property real bgOpacity: 0.0
+    property real cardOffset: 10.0
+    property real avatarOffset: 8.0
+    property real clockOpacity: 0.0
+    property real avatarOpacity: 0.0
+    property real logoOpacity: 0.0
+    property real cardOpacity: 0.0
+    property date now: new Date()
+
+    Timer {
+        interval: 30000
+        running: true
+        repeat: true
+        onTriggered: root.now = new Date()
+    }
 
     function doLogin() {
         if (userField.text.length > 0 && passField.text.length > 0) {
@@ -16,108 +31,233 @@ Rectangle {
         }
     }
 
-    // 官方壁纸主题 ceratopsian 登录背景（与桌面/锁屏同一张图）
+    // 预模糊的静态紫罗兰晨光（壁纸源图由构建期生成，运行时不做模糊计算）
     Image {
         anchors.fill: parent
-        source: "/usr/share/desktop-base/ceratopsian-theme/login/background.svg"
+        source: config.background
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
+        opacity: root.bgOpacity
     }
 
-    // 三阶紫罗兰微光渐变（叠在壁纸之上，保持品牌色）
+    // 紫罗兰薄雾：轻微提亮，保证卡片与文字对比
     Rectangle {
         anchors.fill: parent
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: "#E2D0E8" }
-            GradientStop { position: 0.55; color: "#D8D1E6" }
-            GradientStop { position: 1.0; color: "#CEC5DB" }
-        }
-        opacity: 0.28
+        color: Qt.rgba(0.886, 0.816, 0.910, 0.16)
+        opacity: root.bgOpacity
     }
 
-    // 居中悬浮的毛玻璃卡片
-    Rectangle {
-        id: card
-        width: 380
-        height: 348
+    Column {
         anchors.centerIn: parent
-        radius: 18
-        color: Qt.rgba(1.0, 1.0, 1.0, 0.52)
-        border.width: 1
-        border.color: Qt.rgba(1.0, 1.0, 1.0, 0.78)
+        spacing: 14
 
-        ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: 28
-            spacing: 14
-
+        // 时钟（轻柔淡入，不做跳动/回弹）
+        Column {
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: 2
+            opacity: root.clockOpacity
             Label {
-                Layout.fillWidth: true
-                text: qsTr("天枢 OS")
-                font.pixelSize: 22
-                font.bold: true
-                color: "#3A2C4A"
-                horizontalAlignment: Text.AlignHCenter
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: Qt.formatDateTime(root.now, "HH:mm")
+                color: "#2C2C2C"
+                font.pixelSize: 30
+                font.weight: Font.DemiBold
             }
-
             Label {
-                Layout.fillWidth: true
-                text: qsTr("TianShu Violet")
-                font.pixelSize: 11
-                color: "#6A5A7A"
-                horizontalAlignment: Text.AlignHCenter
-                Layout.bottomMargin: 6
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: Qt.formatDateTime(root.now, "yyyy-MM-dd dddd")
+                color: "#5A2E7A"
+                font.pixelSize: 12
             }
+        }
 
-            TextField {
-                id: userField
-                Layout.fillWidth: true
-                placeholderText: qsTr("用户名")
-                text: typeof userModel !== "undefined" ? userModel.lastUser : ""
-                font.pixelSize: 15
-                selectByMouse: true
-                onAccepted: passField.forceActiveFocus()
-            }
+        // 12px 圆角头像框 + 天枢恒简化标
+        Rectangle {
+            id: avatar
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: 58
+            height: 58
+            radius: 12
+            color: "#F5EFE6"
+            border.width: 1
+            border.color: "#CEC5DB"
+            opacity: root.avatarOpacity
+            transform: Translate { y: root.avatarOffset }
 
-            TextField {
-                id: passField
-                Layout.fillWidth: true
-                placeholderText: qsTr("密码")
-                echoMode: TextInput.Password
-                font.pixelSize: 15
-                selectByMouse: true
-                onAccepted: root.doLogin()
+            Image {
+                anchors.centerIn: parent
+                width: 40
+                height: 40
+                source: "assets/avatar-mark-128.png"
+                fillMode: Image.PreserveAspectFit
+                smooth: true
             }
+        }
 
-            ComboBox {
-                id: sessionBox
-                Layout.fillWidth: true
-                model: typeof sessionModel !== "undefined" ? sessionModel : []
-                textRole: "name"
-                font.pixelSize: 13
-            }
+        // 居中悬浮的毛玻璃卡片（奶油白半透明，圆角克制）
+        Rectangle {
+            id: card
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: 380
+            height: 356
+            radius: 18
+            color: Qt.rgba(0.961, 0.937, 0.902, 0.74)
+            border.width: 1
+            border.color: Qt.rgba(1.0, 1.0, 1.0, 0.72)
+            opacity: root.cardOpacity
+            transform: Translate { y: root.cardOffset }
 
-            Button {
-                Layout.fillWidth: true
-                text: qsTr("进入天枢")
-                font.pixelSize: 15
-                onClicked: root.doLogin()
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 28
+                spacing: 12
+
+                Image {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.preferredWidth: 196
+                    Layout.preferredHeight: 59
+                    source: "assets/logo-dark-512.png"
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true
+                    opacity: root.logoOpacity
+                }
+
+                Label {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: qsTr("Serene · Resilient · Essential")
+                    font.pixelSize: 11
+                    color: "#5A2E7A"
+                    opacity: root.logoOpacity
+                    Layout.bottomMargin: 4
+                }
+
+                TextField {
+                    id: userField
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 42
+                    placeholderText: qsTr("用户名")
+                    placeholderTextColor: "#6A5A7A"
+                    color: "#2C2C2C"
+                    font.pixelSize: 15
+                    selectByMouse: true
+                    text: typeof userModel !== "undefined" ? userModel.lastUser : ""
+                    leftPadding: 12
+                    rightPadding: 12
+                    scale: activeFocus ? 1.006 : 1.0
+                    Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                    background: Rectangle {
+                        radius: 10
+                        color: "#E2D0E8"
+                        border.width: userField.activeFocus ? 2 : 1
+                        border.color: userField.activeFocus ? "#5A2E7A" : "#CEC5DB"
+                        Behavior on border.color { ColorAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                        Behavior on border.width { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                    }
+                    onAccepted: passField.forceActiveFocus()
+                }
+
+                TextField {
+                    id: passField
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 42
+                    placeholderText: qsTr("密码")
+                    placeholderTextColor: "#6A5A7A"
+                    color: "#2C2C2C"
+                    echoMode: TextInput.Password
+                    font.pixelSize: 15
+                    selectByMouse: true
+                    leftPadding: 12
+                    rightPadding: 12
+                    scale: activeFocus ? 1.006 : 1.0
+                    Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                    background: Rectangle {
+                        radius: 10
+                        color: "#E2D0E8"
+                        border.width: passField.activeFocus ? 2 : 1
+                        border.color: passField.activeFocus ? "#5A2E7A" : "#CEC5DB"
+                        Behavior on border.color { ColorAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                        Behavior on border.width { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                    }
+                    onAccepted: root.doLogin()
+                }
+
+                ComboBox {
+                    id: sessionBox
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 38
+                    model: typeof sessionModel !== "undefined" ? sessionModel : []
+                    textRole: "name"
+                    font.pixelSize: 13
+                    background: Rectangle {
+                        radius: 10
+                        color: "#D8D1E6"
+                        border.width: 1
+                        border.color: sessionBox.activeFocus ? "#5A2E7A" : "#CEC5DB"
+                        Behavior on border.color { ColorAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                    }
+                    contentItem: Text {
+                        leftPadding: 12
+                        text: sessionBox.displayText
+                        color: "#2C2C2C"
+                        font: sessionBox.font
+                        verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
+                    }
+                }
+
+                Button {
+                    id: loginButton
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 42
+                    text: qsTr("进入天枢恒")
+                    font.pixelSize: 15
+                    scale: pressed ? 0.985 : 1.0
+                    Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                    contentItem: Text {
+                        text: loginButton.text
+                        color: "#F5EFE6"
+                        font: loginButton.font
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                    background: Rectangle {
+                        radius: 10
+                        color: loginButton.down ? "#4A2566"
+                                        : loginButton.hovered ? "#6B3A8E"
+                                        : "#5A2E7A"
+                        border.width: 1
+                        border.color: Qt.rgba(1.0, 1.0, 1.0, 0.22)
+                        Behavior on color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                    }
+                    onClicked: root.doLogin()
+                }
             }
+        }
+
+        // 错误提示（淡入淡出，不抖动）
+        Label {
+            id: errorLabel
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: ""
+            color: "#8E2F4A"
+            font.pixelSize: 13
+            opacity: text.length > 0 ? 1.0 : 0.0
+            Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
         }
     }
 
-    // 错误提示（隐藏在卡片下方）
-    Label {
-        id: errorLabel
-        anchors.top: card.bottom
-        anchors.topMargin: 16
-        anchors.horizontalCenter: parent.horizontalCenter
-        text: ""
-        color: "#8E2F4A"
-        font.pixelSize: 13
+    // 入场：背景慢速显影 → 卡片/头像/时钟柔化上浮，统一 OutCubic，无回弹
+    ParallelAnimation {
+        id: startupAnim
+        NumberAnimation { target: root; property: "bgOpacity"; from: 0.0; to: 1.0; duration: 700; easing.type: Easing.OutCubic }
+        NumberAnimation { target: root; property: "cardOpacity"; from: 0.0; to: 1.0; duration: 420; easing.type: Easing.OutCubic }
+        NumberAnimation { target: root; property: "cardOffset"; from: 10.0; to: 0.0; duration: 420; easing.type: Easing.OutCubic }
+        NumberAnimation { target: root; property: "avatarOpacity"; from: 0.0; to: 1.0; duration: 360; easing.type: Easing.OutCubic }
+        NumberAnimation { target: root; property: "avatarOffset"; from: 8.0; to: 0.0; duration: 360; easing.type: Easing.OutCubic }
+        NumberAnimation { target: root; property: "logoOpacity"; from: 0.0; to: 1.0; duration: 340; easing.type: Easing.OutCubic }
+        NumberAnimation { target: root; property: "clockOpacity"; from: 0.0; to: 1.0; duration: 520; easing.type: Easing.OutCubic }
     }
 
-    // 监听 SDDM 状态事件
     Connections {
         target: typeof sddm !== "undefined" ? sddm : null
         function onLoginFailed() {
@@ -133,9 +273,8 @@ Rectangle {
         }
     }
 
-    // 初始化聚焦逻辑
     Component.onCompleted: {
-        // 无时钟：界面刻意不渲染任何时间元素
+        startupAnim.start()
         if (typeof userModel !== "undefined" && userModel.lastUser !== "") {
             passField.forceActiveFocus()
         } else {

@@ -3,8 +3,8 @@ welcomeStyleBool: true
 welcomeExpandingLogo: true
 windowExpanding: "normal"
 strings:
-    productName: 天枢 OS
-    shortProductName: 天枢
+    productName: 天枢恒 OS
+    shortProductName: 天枢恒
     version: 1.0
     shortVersion: 1.0
     releaseType: Beta

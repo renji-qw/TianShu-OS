@@ -1,8 +1,6 @@
 import QtQuick 2.7
 
-// TianShu OS — installer welcome page
-// Top banner carries one official Debian spiral (original colors, no stretch).
-// Small text is ASCII only. No drawn logo, no boxed panel.
+// 天枢恒 OS — installer welcome page（三阶紫罗兰静态底 + 天枢恒深紫 logo）
 Rectangle {
     anchors.fill: parent
 
@@ -15,36 +13,35 @@ Rectangle {
         }
     }
 
-    // top banner: one small Debian spiral, original proportions
     Image {
-        id: spiral
+        id: wordmark
         anchors.top: parent.top
-        anchors.topMargin: 24
+        anchors.topMargin: 28
         anchors.horizontalCenter: parent.horizontalCenter
         source: "logo.png"
-        width: 64
-        height: 64
+        width: 300
+        height: 90
         fillMode: Image.PreserveAspectFit
         smooth: true
     }
 
     Column {
         anchors.centerIn: parent
-        spacing: 18
+        spacing: 16
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: "TianShu OS"
-            color: "#2A2438"
-            font.pixelSize: 42
+            text: "TIANSHU HENG OS"
+            color: "#5A2E7A"
+            font.pixelSize: 36
             font.bold: true
         }
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: "Installer"
-            color: "#3A2C4A"
-            font.pixelSize: 18
+            text: "Serene · Resilient · Essential"
+            color: "#2C2C2C"
+            font.pixelSize: 17
         }
     }
 }

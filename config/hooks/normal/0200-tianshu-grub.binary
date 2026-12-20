@@ -2,20 +2,18 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (C) 2026 紫枢联合组织 / TianShu OS Project
 #
-# TianShu OS — binary-stage hook.
-# 引导配置由 live-build 官方模板生成（UEFI=grub-efi, BIOS=isolinux/syslinux）；
-# 仓库不再提供 config/bootloaders 覆盖。本 hook 只做四件事：
-#   1. 去掉官方模板注入的 vga=788 / vga=normal（连键带值）；
-#   2. 白牌文案（纯 ASCII，GRUB/syslinux 不出现方块字）；
-#   3. 顶层安装入口改名为 "Graphical install"，且必须指向 GTK initrd；
-#   4. 校验并提示 live 内核与 d-i 内核版本是否一致（launcher 依赖一致）。
-# Runs after live-build's binary_grub_cfg / binary_syslinux and before binary_iso
-# (cwd = binary/).
+# TianShu Heng OS — binary-stage hook（cwd = binary/）。
+# 引导模板由仓库 config/bootloaders/ 覆盖 live-build 官方模板；本 hook 只做「闸门」：
+#   1. 兜底删净官方模板可能注入的 vga=788 / vga=normal（连键带值）；
+#   2. 断言引导配置 vga= 零命中、菜单顺序/默认项/超时/主题齐全；
+#   3. 中文安装器字体与模板保障；
+#   4. live 与 d-i 内核版本一致性提示（launcher 依赖）。
+# Runs after live-build's binary_grub_cfg / binary_syslinux and before binary_iso.
 set -eu
 
 die() { printf '!! %s\n' "$*" >&2; exit 1; }
 
-# ---- 1. 删净 vga=（GRUB 与 isolinux/syslinux 全部 .cfg）
+# ---- 1. 兜底：删净 vga=（GRUB / isolinux / syslinux 全部 .cfg）
 for f in boot/grub/*.cfg isolinux/*.cfg syslinux/*.cfg; do
     [ -f "$f" ] || continue
     sed -i -E \
@@ -24,50 +22,50 @@ for f in boot/grub/*.cfg isolinux/*.cfg syslinux/*.cfg; do
         "$f"
 done
 
-# ---- 2. 白牌文案（ASCII；只替换菜单可见文本，不动路径/参数）
-for f in boot/grub/*.cfg isolinux/*.cfg syslinux/*.cfg; do
-    [ -f "$f" ] || continue
-    sed -i \
-        -e 's/Live system (\(amd64\|686\|i386\)) (fail-safe mode)/Try TianShu OS (safe mode)/g' \
-        -e 's/Live system (\(amd64\|686\|i386\) fail-safe mode)/Try TianShu OS (safe mode)/g' \
-        -e 's/Live system (autodetect) (fail-safe mode)/Try TianShu OS (safe mode)/g' \
-        -e 's/Live system (autodetect)/Try TianShu OS (live)/g' \
-        -e 's/Live system (\(amd64\|686\|i386\))/Try TianShu OS (live)/g' \
-        -e 's/Live system, kernel .*/Try TianShu OS (live)/g' \
-        -e 's/Debian GNU\/Linux/TianShu OS/g' \
-        -e 's/Debian Live/TianShu OS/g' \
-        "$f"
-done
-
-# ---- 3. 顶层安装入口：Start installer → Graphical install
-# GRUB（官方 install_start_gui.cfg → install_start.cfg）
-sed -i "s/menuentry 'Start installer'/menuentry 'Graphical install'/" \
-    boot/grub/install_start.cfg
-# syslinux/isolinux（官方 syslinux_common/install_gui.cfg → install.cfg）
-sed -i \
-    -e 's/menu label Start \^installer/menu label ^Graphical install/' \
-    -e 's/menu label \^Start installer/menu label ^Graphical install/' \
-    isolinux/install.cfg
-
-# 顶层 Graphical install 必须指向 GTK initrd，禁止回落 /install/initrd.gz
-grep -q '/install/gtk/initrd.gz' boot/grub/install_start.cfg \
-    || die "GRUB install_start.cfg 未指向 /install/gtk/initrd.gz"
-grep -q '/install/gtk/initrd.gz' isolinux/install.cfg \
-    || die "isolinux install.cfg 未指向 /install/gtk/initrd.gz"
-grep -q 'Graphical install' boot/grub/install_start.cfg \
-    || die "GRUB 菜单缺 Graphical install"
-grep -q 'Graphical install' isolinux/install.cfg \
-    || die "isolinux 菜单缺 Graphical install"
-
-# 任何残留 vga= 都算失败（仅检查文本 cfg，跳过 grub/isolinux 二进制模块）
-if grep -R -n -I --include='*.cfg' 'vga=' boot/grub isolinux >/dev/null 2>&1; then
-    grep -R -n -I --include='*.cfg' 'vga=' boot/grub isolinux >&2 || true
+# ---- 2. vga= 零命中（仅文本 cfg；二进制模块跳过）
+if grep -R -n -I --include='*.cfg' 'vga=' boot/grub isolinux syslinux 2>/dev/null; then
     die "引导配置仍残留 vga="
 fi
 
-# ---- 4. 中文语言列表/字体保障（官方 GTK initrd 自带，缺则构建失败）
-# trixie 的 zh_CN 翻译编在 localechooser / console-setup-udeb 的 templates 里；
-# CJK 字体由 fonts-android-udeb 的 DroidSansFallback.ttf 提供（ttf-cjk-compact 已停更）。
+# ---- 3. 白牌文案（ASCII；只替换菜单可见文本，不动路径/参数）
+for f in boot/grub/*.cfg isolinux/*.cfg syslinux/*.cfg; do
+    [ -f "$f" ] || continue
+    sed -i \
+        -e 's/Debian GNU\/Linux/TianShu Heng OS/g' \
+        -e 's/Debian Live/TianShu Heng OS/g' \
+        -e 's/TianShu OS/TianShu Heng OS/g' \
+        "$f"
+done
+
+# ---- 4. 菜单结构：GRUB 顶层级顺序固定
+[ -f boot/grub/grub.cfg ] || die "缺 boot/grub/grub.cfg"
+order="$(grep -n '^menuentry ' boot/grub/grub.cfg | head -n 4 | sed 's/.*menuentry "\([^"]*\)".*/\1/' | tr '\n' '|')"
+[ "$order" = 'Graphical install|Install (text mode)|Safe Graphics (compatibility mode)|Boot from first hard disk|' ] \
+    || die "GRUB 顶层菜单顺序错误：$order"
+grep -q "submenu 'Advanced options" boot/grub/grub.cfg || die "GRUB 缺 Advanced options"
+grep -q 'set timeout=5' boot/grub/config.cfg || die "GRUB timeout 非 5s"
+grep -q 'set default=0' boot/grub/config.cfg || die "GRUB 默认项非第 1 项"
+grep -q 'set gfxpayload=keep' boot/grub/config.cfg || die "GRUB 缺 gfxpayload=keep（UEFI 不用 vga=）"
+grep -q 'themes/tianshu/theme.txt' boot/grub/theme.cfg || die "GRUB 未装配天枢恒主题"
+[ -f boot/grub/themes/tianshu/theme.txt ] || die "缺天枢恒 theme.txt"
+[ -f boot/grub/themes/tianshu/background.png ] || die "缺天枢恒 GRUB 背景"
+grep -q '^timeout 50' isolinux/isolinux.cfg || die "isolinux timeout 非 5s"
+grep -q '^[[:space:]]*menu default' isolinux/menu.cfg || die "isolinux 未设默认项"
+iso_order="$(grep -n '^label \(graphical-install\|text-install\|safe-graphics\|first-hdd\)' isolinux/menu.cfg | sed 's/.*label //' | tr '\n' '|')"
+[ "$iso_order" = 'graphical-install|text-install|safe-graphics|first-hdd|' ] \
+    || die "isolinux 菜单顺序错误：$iso_order"
+grep -q '^menu begin advanced' isolinux/menu.cfg || die "isolinux 缺 Advanced options 子菜单"
+grep -q 'menu background splash.png' isolinux/stdmenu.cfg || die "isolinux 缺 splash 背景"
+[ -f isolinux/splash.png ] || die "缺 isolinux/splash.png"
+grep -q 'memtest noapic' isolinux/menu.cfg || die "isolinux failsafe 参数异常"
+grep -q 'nomodeset fb=false' isolinux/menu.cfg || die "isolinux 缺 Safe Graphics"
+grep -q 'nomodeset fb=false' boot/grub/grub.cfg || die "GRUB 缺 Safe Graphics"
+
+# 默认安装项必须指向 GTK initrd，禁止回落 /install/initrd.gz
+grep -q '/install/gtk/initrd.gz' boot/grub/grub.cfg || die "GRUB Graphical install 未指向 GTK initrd"
+grep -q '/install/gtk/initrd.gz' isolinux/menu.cfg || die "isolinux Graphical install 未指向 GTK initrd"
+
+# ---- 5. 中文语言列表/字体保障（官方 GTK initrd 自带，缺则构建失败）
 if [ -f install/gtk/initrd.gz ]; then
     gzip -dc install/gtk/initrd.gz | cpio -t 2>/dev/null | grep -q 'DroidSansFallback.ttf' \
         || die "GTK initrd 缺 CJK 字体 DroidSansFallback.ttf"
@@ -80,52 +78,7 @@ if [ -f install/gtk/initrd.gz ]; then
     echo "i18n OK: zh_CN templates + DroidSansFallback.ttf in gtk initrd"
 fi
 
-# ---- 5. Safe Graphics 兼容模式（仅新增项；默认 Live/安装项不带 nomodeset）
-#    GRUB：从官方 live 项提取内核/initrd/append，在其后插入独立菜单项
-grub_k="$(sed -n 's/^[[:space:]]*linux[[:space:]]*\(\/live\/vmlinuz[^[:space:]]*\)[[:space:]]*.*/\1/p' boot/grub/grub.cfg | head -n 1)"
-grub_i="$(sed -n 's/^[[:space:]]*initrd[[:space:]]*\(\/live\/initrd\.img[^[:space:]]*\).*/\1/p' boot/grub/grub.cfg | head -n 1)"
-grub_a="$(sed -n 's/^[[:space:]]*linux[[:space:]]*\/live\/vmlinuz[^[:space:]]*[[:space:]]*//p' boot/grub/grub.cfg | head -n 1)"
-[ -n "$grub_k" ] && [ -n "$grub_i" ] && [ -n "$grub_a" ] \
-    || die "无法从官方 grub.cfg 提取 Live 内核/initrd/参数"
-if ! grep -q 'Safe Graphics' boot/grub/grub.cfg; then
-    SAFE_K="$grub_k" SAFE_I="$grub_i" SAFE_A="${grub_a} nomodeset fb=false" \
-    awk '
-        /^# Installer \(if any\)/ && !done {
-            print "menuentry \"Safe Graphics (compatibility mode)\" --hotkey=c {"
-            print "\tlinux\t" ENVIRON["SAFE_K"] " " ENVIRON["SAFE_A"]
-            print "\tinitrd\t" ENVIRON["SAFE_I"]
-            print "}"
-            print ""
-            done = 1
-        }
-        { print }
-    ' boot/grub/grub.cfg > boot/grub/grub.cfg.safe
-    mv boot/grub/grub.cfg.safe boot/grub/grub.cfg
-fi
-
-#    syslinux/isolinux：追加独立 label，保留原 live 为 default
-iso_a="$(sed -n 's/^[[:space:]]*append[[:space:]]*//p' isolinux/live.cfg | head -n 1)"
-[ -n "$iso_a" ] || die "无法从官方 isolinux live.cfg 提取 append"
-if ! grep -q 'Safe Graphics' isolinux/live.cfg; then
-    cat >> isolinux/live.cfg <<EOF
-
-label live-amd64-safegraphics
-	menu label ^Safe Graphics (compatibility mode)
-	linux /live/vmlinuz
-	initrd /live/initrd.img
-	append ${iso_a} nomodeset fb=false
-EOF
-fi
-
-grep -q 'Safe Graphics.*nomodeset\|nomodeset fb=false' boot/grub/grub.cfg \
-    || grep -q 'nomodeset fb=false' boot/grub/grub.cfg || die "GRUB 缺 Safe Graphics/nomodeset"
-grep -q 'nomodeset fb=false' isolinux/live.cfg || die "isolinux 缺 Safe Graphics/nomodeset"
-# 默认 Live 项必须保持无 nomodeset
-case "$grub_a" in *nomodeset*) die "默认 GRUB Live 项被写入 nomodeset" ;; esac
-case "$iso_a" in *nomodeset*) die "默认 isolinux Live 项被写入 nomodeset" ;; esac
-
 # ---- 6. 内核一致性：live 内核需与 d-i 内核同版本（launcher 依赖）
-
 if [ -e install/vmlinuz ] || [ -e binary/install/vmlinuz ]; then
     DI_K="$( (file -b install/vmlinuz 2>/dev/null || file -b binary/install/vmlinuz 2>/dev/null) | sed -n 's/.*version \([^ ]*-amd64\).*/\1/p' )"
     LIVE_K="$(ls live/vmlinuz-* 2>/dev/null | sed 's|live/vmlinuz-||' | sort -V | tail -1)"
@@ -139,4 +92,5 @@ if [ -e install/vmlinuz ] || [ -e binary/install/vmlinuz ]; then
     fi
 fi
 
+echo "boot OK: vga= 0 hits, menu order/default/timeout/theme verified"
 exit 0

@@ -1,9 +1,9 @@
-# 天枢 OS — GRUB（白牌：启动画面尺寸 + 静默启动 + 天枢主题）
+# 天枢恒 OS — GRUB（白牌：1024×768 紫罗兰主题 + 无 vga=）
 GRUB_DEFAULT=0
 GRUB_TIMEOUT=5
 GRUB_GFXMODE=1024x768
 GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"
 GRUB_CMDLINE_LINUX=""
 GRUB_TERMINAL_OUTPUT="gfxterm console"
-GRUB_THEME="/boot/grub/themes/tianshu"
+GRUB_THEME="/usr/share/grub/themes/tianshu/theme.txt"
 GRUB_DISABLE_OS_PROBER=false

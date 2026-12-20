@@ -28,7 +28,7 @@ ForegroundInactive=130,120,140
 ForegroundLink=120,90,160
 ForegroundNegative=190,60,80
 ForegroundNeutral=180,140,60
-ForegroundNormal=52,44,64
+ForegroundNormal=44,44,44
 ForegroundPositive=70,150,110
 ForegroundVisited=140,100,180
 
@@ -42,7 +42,7 @@ ForegroundInactive=96,88,108
 ForegroundLink=90,60,130
 ForegroundNegative=255,255,255
 ForegroundNeutral=255,255,255
-ForegroundNormal=40,34,52
+ForegroundNormal=44,44,44
 ForegroundPositive=255,255,255
 ForegroundVisited=255,255,255
 
@@ -56,7 +56,7 @@ ForegroundInactive=130,120,140
 ForegroundLink=120,90,160
 ForegroundNegative=190,60,80
 ForegroundNeutral=180,140,60
-ForegroundNormal=52,44,64
+ForegroundNormal=44,44,44
 ForegroundPositive=70,150,110
 ForegroundVisited=140,100,180
 
@@ -70,7 +70,7 @@ ForegroundInactive=140,130,150
 ForegroundLink=120,90,160
 ForegroundNegative=190,60,80
 ForegroundNeutral=180,140,60
-ForegroundNormal=52,44,64
+ForegroundNormal=44,44,44
 ForegroundPositive=70,150,110
 ForegroundVisited=140,100,180
 
@@ -84,7 +84,7 @@ ForegroundInactive=130,120,140
 ForegroundLink=120,90,160
 ForegroundNegative=190,60,80
 ForegroundNeutral=180,140,60
-ForegroundNormal=52,44,64
+ForegroundNormal=44,44,44
 ForegroundPositive=70,150,110
 ForegroundVisited=140,100,180
 

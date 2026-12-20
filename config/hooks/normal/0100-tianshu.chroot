@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (C) 2026 紫枢联合组织 / TianShu OS Project
 #
-# 天枢 OS — chroot 定制 hook（取代旧 Arch 版 scripts/customize_airootfs.sh）
-# 由 live-build 在 chroot 阶段以 root 执行；此处只做「口径」与「白牌」，
-# 任何非关键失败都不应中断整个 ISO 构建。
+# 天枢恒 OS — chroot 定制 hook（由 live-build 在 chroot 阶段以 root 执行）。
+# 只做「口径 / 白牌 / 品牌可见层 / 动效降级」；任何非关键失败不中断 ISO 构建。
+# 内部代号与路径保持 tianshu，仅用户可见文案使用「天枢恒」。
 set -uo pipefail
 
 say()  { printf '[TianShu] %s\n' "$*"; }
@@ -15,8 +15,6 @@ say "清理文档与缓存（压缩 squashfs 体积）"
 rm -rf /usr/share/doc/* /usr/share/man/* /usr/share/info/* 2>/dev/null || true
 rm -rf /var/cache/apt/archives/*.deb /var/lib/apt/lists/* 2>/dev/null || true
 rm -rf /root/.cache/* /tmp/* 2>/dev/null || true
-# Arch 版遗留的 boost_python 兼容软链（Debian 不需要）与 pacman [offline_repo] 段一并消失：
-# Debian 无 pacman，离线预置走 apt 的本地 Packages 缓存或直接联网补齐。
 
 # ---------------------------------------------------------------- 本地化 / 时区
 say "中文本地化 / 时区 Asia/Shanghai"
@@ -28,12 +26,12 @@ ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime
 echo 'Asia/Shanghai' > /etc/timezone
 dpkg-reconfigure -f noninteractive tzdata >/dev/null 2>&1 || true
 
-# ---------------------------------------------------------------- 系统标识（全白牌）
-say "系统标识：天枢"
+# ---------------------------------------------------------------- 系统标识（可见层：天枢恒）
+say "系统标识：天枢恒 OS（内部 ID 仍为 tianshu）"
 [ -L /etc/os-release ] && rm -f /etc/os-release
 cat > /etc/os-release <<'EOF'
-PRETTY_NAME="天枢 OS 1.0"
-NAME="天枢 OS"
+PRETTY_NAME="天枢恒 OS 1.0"
+NAME="天枢恒 OS"
 ID=tianshu
 ID_LIKE=debian
 LOGO=tianshu-logo
@@ -44,12 +42,13 @@ SUPPORT_URL="https://github.com/renji-qw/TianShu-OS/issues"
 BUG_REPORT_URL="https://github.com/renji-qw/TianShu-OS/issues"
 EOF
 [ -e /usr/lib/os-release ] && cp /etc/os-release /usr/lib/os-release 2>/dev/null || true
+printf 'TianShu Heng OS \\s \\r \\m\n\n' > /etc/issue
+printf 'TianShu Heng OS \\s \\r \\m\n' > /etc/issue.net
 
-# ---------------------------------------------------------------- 内核早期 fallback（无 KMS）
-# 构建期生成了 tianshu-logo.ppm（16×16 单色）则保留；无横幅、无碎字。
+# ---------------------------------------------------------------- 内核早期 fallback
 say "控制台 fallback：帧缓冲标识"
 mkdir -p /usr/share/tianshu
-printf 'TianShu OS \\s \\r \\m\n\n' > /etc/issue
+[ -f /usr/share/tianshu/tianshu-logo.ppm ] || warn "缺 tianshu-logo.ppm（构建资源未注入）"
 
 # ---------------------------------------------------------------- tty1 自启（仅 Live 环境）
 say "tty1 自动登录（仅 Live 环境）"
@@ -65,13 +64,10 @@ say "预建用户 tianshu + 用户态 tianshu.service"
 if ! id tianshu >/dev/null 2>&1; then
     useradd --create-home --shell /bin/bash --user-group tianshu || warn "预建用户失败"
 fi
-# 用户单元全局启用：任何用户登录即拉起 core
 mkdir -p /etc/systemd/user/default.target.wants
 ln -sf /usr/lib/systemd/user/tianshu.service /etc/systemd/user/default.target.wants/tianshu.service
-# linger：chroot 内 systemd 未运行，直接写 systemd 的 linger 标记目录（等价 loginctl enable-linger）
 mkdir -p /var/lib/systemd/linger
 touch /var/lib/systemd/linger/tianshu
-# core 二进制由 ci-build.sh 注入 /usr/bin/tianshu_core
 if [ -x /usr/bin/tianshu_core ]; then
     say "tianshu_core 已就位"
 else
@@ -85,68 +81,181 @@ systemctl enable sddm.service 2>/dev/null || true
 systemctl enable lightdm.service 2>/dev/null || true
 systemctl enable tianshu-memguard.service 2>/dev/null || warn "memguard 单元启用失败"
 systemctl enable tianshu-linger.service 2>/dev/null || warn "linger 单元启用失败"
+# 仅当内核带 tianshu.greeter=1 时撤掉 live 自动登录，供 greeter 视觉验收使用（平时无影响）
+systemctl enable tianshu-greeter-mode.service 2>/dev/null || true
 systemctl set-default graphical.target 2>/dev/null || true
 
-# ---------------------------------------------------------------- 开机动画（Plymouth）
-say "开机动画：天枢主题（官方 Debian 螺旋角标）"
+# ---------------------------------------------------------------- Plymouth 三段动画 / 精简版
+say "开机动画：天枢恒三段主题（低内存/reduce-motion 走精简版）"
+mkdir -p /etc/initramfs-tools/scripts/init-top /etc/initramfs-tools/hooks
+# init-top 脚本排序在 plymouth 之前（0 < p），在 initramfs 内切换主题配置
+cat > /etc/initramfs-tools/scripts/init-top/0tianshu-motion <<'EOF'
+#!/bin/sh
+# 内核参数 tianshu.reduce_motion=1 或 MemTotal < 1.5GiB → 精简 Plymouth（仅天枢恒淡入）
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in
+    prereqs) prereqs; exit 0 ;;
+esac
+. /scripts/functions
+
+mem_kb=0
+[ -r /proc/meminfo ] && mem_kb=$(awk '/^MemTotal:/ {print $2; exit}' /proc/meminfo)
+reduced=0
+grep -qw 'tianshu.reduce_motion=1' /proc/cmdline 2>/dev/null && reduced=1
+if [ "${mem_kb:-0}" -gt 0 ] && [ "$mem_kb" -lt 1572864 ]; then
+    reduced=1
+fi
+[ "$reduced" = 1 ] || exit 0
+
+mkdir -p /etc/plymouth
+if [ -f /etc/plymouth/plymouthd.conf ]; then
+    if grep -q '^Theme=' /etc/plymouth/plymouthd.conf; then
+        sed -i 's/^Theme=.*/Theme=tianshu-reduced/' /etc/plymouth/plymouthd.conf
+    else
+        printf '\n[Daemon]\nTheme=tianshu-reduced\n' >> /etc/plymouth/plymouthd.conf
+    fi
+else
+    printf '[Daemon]\nTheme=tianshu-reduced\n' > /etc/plymouth/plymouthd.conf
+fi
+EOF
+chmod 755 /etc/initramfs-tools/scripts/init-top/0tianshu-motion
+
+# 把两套主题都带进 initramfs（标准 plymouth hook 只带当前主题）
+cat > /etc/initramfs-tools/hooks/tianshu-plymouth-themes <<'EOF'
+#!/bin/sh
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in
+    prereqs) prereqs; exit 0 ;;
+esac
+. /usr/share/initramfs-tools/hook-functions
+for th in tianshu tianshu-reduced; do
+    src="/usr/share/plymouth/themes/$th"
+    [ -d "$src" ] || continue
+    mkdir -p "${DESTDIR}/usr/share/plymouth/themes/$th"
+    cp -a "$src/." "${DESTDIR}/usr/share/plymouth/themes/$th/"
+done
+[ -f /etc/plymouth/plymouthd.conf ] && {
+    mkdir -p "${DESTDIR}/etc/plymouth"
+    cp -a /etc/plymouth/plymouthd.conf "${DESTDIR}/etc/plymouth/plymouthd.conf"
+} || true
+EOF
+chmod 755 /etc/initramfs-tools/hooks/tianshu-plymouth-themes
+
 if command -v plymouth-set-default-theme >/dev/null 2>&1; then
-    # -R 会同时重建 initramfs；随后仍显式再跑一次 update-initramfs，两者都不能省
-    plymouth-set-default-theme -R tianshu || warn "plymouth-set-default-theme 失败"
+    plymouth-set-default-theme tianshu || warn "plymouth-set-default-theme 失败"
 else
     warn "缺 plymouth-set-default-theme，跳过开机动画设置"
 fi
 update-initramfs -u -k all 2>/dev/null || warn "update-initramfs 失败"
 
-# ---------------------------------------------------------------- 壁纸统一（官方默认主题）
-# 桌面 / SDDM 登录 / 锁屏统一指向 desktop-base 默认壁纸主题（trixie = ceratopsian）的
-# wallpaper / login / lockscreen 三套 SVG，三处同图；不覆盖 desktop-base 上游文件。
-say "壁纸：desktop-base/ceratopsian-theme 三处同图"
-DB=/usr/share/desktop-base
-if [ -d "$DB/ceratopsian-theme" ]; then
-    WALL="$DB/ceratopsian-theme/wallpaper/contents/images/1920x1080.svg"
-    LOGIN="$DB/ceratopsian-theme/login/background.svg"
-    LOCK="$DB/ceratopsian-theme/lockscreen/contents/images/1920x1080.svg"
-    mkdir -p /usr/share/wallpapers/tianshu/contents/images
-    ln -sf "$WALL"  /usr/share/wallpapers/tianshu/contents/images/1920x1080.svg
-    ln -sf "$LOGIN" /usr/share/wallpapers/tianshu/contents/images/login.svg
-    ln -sf "$LOCK"  /usr/share/wallpapers/tianshu/contents/images/lockscreen.svg
-    # KDE Plasma 桌面壁纸（plasma-org.kde.plasma.desktop-appletsrc）
-    mkdir -p /etc/skel/.config
-    cat > /etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc <<EOF
+# ---------------------------------------------------------------- 壁纸（静态紫罗兰晨光）
+say "壁纸：天枢恒 紫丁香晨光（静态，1920×1080）+ SDDM 预模糊背景"
+WALL=/usr/share/backgrounds/tianshu/tianshu-dawn-1920x1080.png
+LOGIN=/usr/share/backgrounds/tianshu/tianshu-login-blur-1920x1080.png
+mkdir -p /usr/share/wallpapers/tianshu/contents/images
+ln -sf "$WALL" /usr/share/wallpapers/tianshu/contents/images/tianshu-dawn.png
+mkdir -p /etc/skel/.config
+cat > /etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc <<EOF
 [Containments][1][Wallpaper][org.kde.image][General]
 Image=file://$WALL
 EOF
-    # SDDM 登录背景由 theme.conf 指向同一 SVG（见 configs/kde/sddm/theme.conf）
-    # 锁屏：KDE 锁屏壁纸
-    mkdir -p /etc/skel/.config
-    cat > /etc/skel/.config/kscreenlockerrc <<EOF
+cat > /etc/skel/.config/kscreenlockerrc <<EOF
 [Greeter]
 WallpaperPlugin=org.kde.image
 
 [Greeter][Wallpaper][org.kde.image][General]
-Image=$LOCK
+Image=$WALL
 EOF
-else
-    warn "缺 desktop-base/ceratopsian-theme，壁纸回退默认"
-fi
 
-# ---------------------------------------------------------------- About 署名
-# About 页补两行：Debian 商标归属 + 默认壁纸主题包内版权署名（照包内 copyright 原样抄）
+# ---------------------------------------------------------------- 桌面动效降级（无独立开关）
+# 触发：系统 reduce-motion（GNOME 兼容键 enable-animations=false）/ 老硬件 /
+#      MemTotal < 1.5GiB / 内核参数 tianshu.reduce_motion=1。
+# 行为：关闭窗口缩放/滑动等非必要动效，保留基础淡入动画（不做动态壁纸）。
+say "桌面动效降级：尊重系统 reduce-motion / 低内存自动降级"
+cat > /usr/local/bin/tianshu-motion-profile <<'EOF'
+#!/bin/sh
+# 无需独立开关：只在触发条件成立时写用户级 kwinrc/kdeglobals（淡入保留）
+mem_kb=0
+[ -r /proc/meminfo ] && mem_kb=$(awk '/^MemTotal:/ {print $2; exit}' /proc/meminfo)
+reduced=0
+grep -qw 'tianshu.reduce_motion=1' /proc/cmdline 2>/dev/null && reduced=1
+if [ "${mem_kb:-0}" -gt 0 ] && [ "$mem_kb" -lt 1572864 ]; then
+    reduced=1
+fi
+if command -v gsettings >/dev/null 2>&1; then
+    anim="$(gsettings get org.gnome.desktop.interface enable-animations 2>/dev/null || true)"
+    [ "$anim" = "false" ] && reduced=1
+fi
+[ "$reduced" = 1 ] || exit 0
+
+cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
+mkdir -p "$cfg"
+if command -v kwriteconfig6 >/dev/null 2>&1; then
+    kwriteconfig6 --file "$cfg/kwinrc" --group Plugins --key scaleEnabled false
+    kwriteconfig6 --file "$cfg/kwinrc" --group Plugins --key slideEnabled false
+    kwriteconfig6 --file "$cfg/kwinrc" --group Plugins --key magiclampEnabled false
+    kwriteconfig6 --file "$cfg/kwinrc" --group Plugins --key wobblywindowsEnabled false
+    kwriteconfig6 --file "$cfg/kdeglobals" --group KDE --key AnimationDurationFactor 0.0
+    # 低内存/老硬件：壁纸退纯色（关闭渐变/光晕），保留基础淡入
+    mkdir -p "$cfg"
+    cat > "$cfg/plasma-org.kde.plasma.desktop-appletsrc" <<'WALL'
+[Containments][1][Wallpaper][org.kde.image][General]
+Image=file:///usr/share/backgrounds/tianshu/tianshu-solid-violet-1920x1080.png
+WALL
+else
+    # 无 kwriteconfig6 时写最小段落，KWin 缺席键按默认处理，不影响启动
+    {
+        printf '[Plugins]\nscaleEnabled=false\nslideEnabled=false\nmagiclampEnabled=false\n'
+    } > "$cfg/kwinrc"
+    cat > "$cfg/plasma-org.kde.plasma.desktop-appletsrc" <<'WALL'
+[Containments][1][Wallpaper][org.kde.image][General]
+Image=file:///usr/share/backgrounds/tianshu/tianshu-solid-violet-1920x1080.png
+WALL
+fi
+EOF
+chmod 755 /usr/local/bin/tianshu-motion-profile
+cat > /etc/xdg/autostart/tianshu-motion-profile.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=TianShu Heng Motion Profile
+Exec=/usr/local/bin/tianshu-motion-profile
+X-GNOME-Autostart-enabled=true
+NoDisplay=true
+EOF
+
+# ---------------------------------------------------------------- 署名
 say "About 署名"
-mkdir -p /usr/share/tianshu
+mkdir -p /usr/share/tianshu /etc/tianshu
 cat > /usr/share/tianshu/about-notice.txt <<'EOF'
 Debian is a registered trademark of Software in the Public Interest, Inc.
-TianShu OS is not officially endorsed by Software in the Public Interest, Inc.
+TianShu Heng OS is not officially endorsed by Software in the Public Interest, Inc.
 
-Wallpaper theme "Ceratopsian": Copyright 2024 Elise Couper <couperpc@gmail.com>, GPL-2+
-(see /usr/share/doc/desktop-base/copyright)
+Visual identity (logo, wallpaper, GRUB/Plymouth/SDDM themes):
+Copyright (C) 2026 Zishu Alliance (紫枢联合组织). All rights reserved.
 EOF
-# 供 About/系统信息读取
-mkdir -p /etc/tianshu
 cp /usr/share/tianshu/about-notice.txt /etc/tianshu/about-notice.txt
+
+# ---------------------------------------------------------------- greeter 验收辅助（仅验收参数生效）
+say "验收辅助：tianshu.greeter=1 时暂停 live 自动登录"
+cat > /etc/systemd/system/tianshu-greeter-mode.service <<'EOF'
+[Unit]
+Description=TianShu Heng OS greeter verification mode
+DefaultDependencies=no
+Before=display-manager.service sddm.service
+ConditionKernelCommandLine=tianshu.greeter=1
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'rm -f /etc/sddm.conf.d/10-autologin.conf'
+
+[Install]
+WantedBy=multi-user.target
+EOF
 
 # ---------------------------------------------------------------- 收尾清理
 say "收尾清理"
 rm -rf /var/cache/apt/archives/*.deb /tmp/* /root/.cache/* 2>/dev/null || true
-say "天枢 chroot 定制完成"
+say "天枢恒 chroot 定制完成"
 exit 0

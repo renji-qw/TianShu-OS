@@ -1,0 +1,34 @@
+# 天枢恒 OS — Plymouth 精简主题
+# 触发：init-top/tianshu-motion 检测 MemTotal < 1.5GiB 或 cmdline tianshu.reduce_motion=1
+# 行为：跳过线绽放/三字聚拢循环，仅保留约 300ms 柔化淡入并静置（淡入保留）
+
+global.frame = 0;
+global.password = 0;
+
+global.mark = Image("mark.png");
+global.sp = Sprite(global.mark);
+global.sp.SetOpacity(0);
+
+Window.SetBackgroundTopColor(0.886, 0.816, 0.910);
+Window.SetBackgroundBottomColor(0.808, 0.773, 0.859);
+
+fun refresh_callback()
+  {
+    global.frame = global.frame + 1;
+    W = Window.GetWidth();
+    H = Window.GetHeight();
+    global.sp.SetX((W - global.mark.GetWidth()) / 2);
+    global.sp.SetY((H - global.mark.GetHeight()) / 2);
+    op = global.frame / 15.0;
+    if (op > 1.0) op = 1.0;
+    if (global.password == 1) op = op * 0.55;
+    global.sp.SetOpacity(op);
+  }
+Plymouth.SetRefreshFunction(refresh_callback);
+
+fun display_normal_callback() { global.password = 0; }
+Plymouth.SetDisplayNormalFunction(display_normal_callback);
+fun display_password_callback(p, b) { global.password = 1; }
+Plymouth.SetDisplayPasswordFunction(display_password_callback);
+fun quit_callback() { global.sp.SetOpacity(0); }
+Plymouth.SetQuitFunction(quit_callback);

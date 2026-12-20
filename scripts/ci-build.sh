@@ -40,6 +40,16 @@ for f in configs/tianshu.service \
     [ -f "$f" ] || die "缺 $f"
 done
 [ -d configs/kde ] || die "缺 configs/kde"
+for f in logo/tianshu-heng-outlined.svg logo/tianshu-heng-transparent-dark.svg \
+         grub/theme/theme.txt grub/theme/background.png grub/isolinux-splash-640x480.png \
+         plymouth/themes/tianshu/tianshu.plymouth plymouth/themes/tianshu/tianshu.script \
+         plymouth/themes/tianshu-reduced/tianshu-reduced.plymouth \
+         plymouth/themes/tianshu-reduced/tianshu-reduced.script \
+         wallpapers/png/tianshu-dawn-1920x1080.png wallpapers/png/tianshu-login-blur-1920x1080.png \
+         wallpapers/png/tianshu-solid-violet-1920x1080.png \
+         sddm/assets/logo-dark-512.png sddm/assets/avatar-mark-128.png; do
+    [ -f "$f" ] || die "缺视觉资源 $f"
+done
 
 # ---------------------------------------------------------------- 1 依赖（apt 源走 USTC）
 log "1 依赖（apt 源 → USTC）"
@@ -126,110 +136,57 @@ gcc -O2 -flto -std=c11 -Wall -Wextra \
     || die "native C 版编译失败"
 [ -x "$CORE_C" ] || die "缺 $CORE_C"
 
-# ---------------------------------------------------------------- 3 生成天枢标识
-# 规则：不自绘壁纸/图标/logo；只用 desktop-base 官方素材做「点缀」，
-# 启动界面去大圆、去白边方板、去碎字；小字一律纯 ASCII。
-log "3 生成启动资源（官方 Debian 螺旋点缀，无自绘 logo）"
+# ---------------------------------------------------------------- 3 组装天枢恒视觉资源
+# 素材全部来自仓库（logo/ wallpapers/ grub/ plymouth/ sddm/），构建期只做组装，不联网取图。
+# 素材生成脚本（logo/generate_logo.py、wallpapers/generate_assets.py）仅开发期使用，不进镜像。
+log "3 组装视觉资源（天枢恒 logo / GRUB / Plymouth / SDDM / 壁纸）"
 rm -rf "$STAGE"
 mkdir -p "$STAGE"
-TIANSHU_REPO="$R" python3 - "$STAGE" <<'PY'
-import os, sys, shutil
+
+# 3a Plymouth：完整三段主题 + 低内存/reduce-motion 精简主题
+install -d "$STAGE/usr/share/plymouth/themes"
+cp -a "$R/plymouth/themes/tianshu" "$STAGE/usr/share/plymouth/themes/"
+cp -a "$R/plymouth/themes/tianshu-reduced" "$STAGE/usr/share/plymouth/themes/"
+
+# 3b 壁纸：静态紫罗兰晨光（1920×1080）+ SDDM 预模糊背景 + 源 SVG
+install -d "$STAGE/usr/share/backgrounds/tianshu"
+install -m644 "$R/wallpapers/png/tianshu-dawn-1920x1080.png" "$STAGE/usr/share/backgrounds/tianshu/"
+install -m644 "$R/wallpapers/png/tianshu-login-blur-1920x1080.png" "$STAGE/usr/share/backgrounds/tianshu/"
+install -m644 "$R/wallpapers/png/tianshu-solid-violet-1920x1080.png" "$STAGE/usr/share/backgrounds/tianshu/"
+install -m644 "$R/wallpapers/tianshu-dawn.svg" "$STAGE/usr/share/backgrounds/tianshu/"
+install -d "$STAGE/usr/share/wallpapers/tianshu/contents/images"
+ln -sf /usr/share/backgrounds/tianshu/tianshu-dawn-1920x1080.png \
+    "$STAGE/usr/share/wallpapers/tianshu/contents/images/tianshu-dawn.png"
+
+# 3c 已安装系统的 GRUB 主题（live ISO 的 /boot/grub/themes 由 includes.binary 注入）
+install -d "$STAGE/usr/share/grub/themes/tianshu"
+install -m644 "$R/grub/theme/"* "$STAGE/usr/share/grub/themes/tianshu/"
+
+# 3d 图标 / Calamares 品牌页 / 系统信息 logo（深紫 #5A2E7A 透明底）
+install -d "$STAGE/usr/share/icons/hicolor/256x256/apps" "$STAGE/usr/share/tianshu"
+install -m644 "$R/logo/png/tianshu-heng-mark-mono-256.png" \
+    "$STAGE/usr/share/icons/hicolor/256x256/apps/tianshu-logo.png"
+install -d "$STAGE/usr/share/calamares/branding/tianshu"
+install -m644 "$R/logo/png/tianshu-heng-transparent-dark-512.png" \
+    "$STAGE/usr/share/calamares/branding/tianshu/logo.png"
+install -m644 "$R/logo/png/tianshu-heng-transparent-dark-512.png" \
+    "$STAGE/usr/share/tianshu/tianshu-logo.png"
+
+# 3e 路径清单（供 hook / 审阅对照）
+cat > "$STAGE/usr/share/tianshu/wallpaper-paths.conf" <<'PATHS'
+WALLPAPER=/usr/share/backgrounds/tianshu/tianshu-dawn-1920x1080.png
+LOGIN_BACKGROUND=/usr/share/backgrounds/tianshu/tianshu-login-blur-1920x1080.png
+LOCKSCREEN=/usr/share/backgrounds/tianshu/tianshu-dawn-1920x1080.png
+WALLPAPER_SOLID=/usr/share/backgrounds/tianshu/tianshu-solid-violet-1920x1080.png
+GRUB_THEME=/usr/share/grub/themes/tianshu/theme.txt
+PLYMOUTH_THEME=tianshu
+PLYMOUTH_REDUCED=tianshu-reduced
+PATHS
+
+# 3f 内核早期 fallback：16×16 单色 PPM（无横幅、无碎字）
+python3 - "$STAGE/usr/share/tianshu/tianshu-logo.ppm" <<'PPMGEN'
+import sys
 from PIL import Image, ImageDraw
-
-STAGE = sys.argv[1]
-REPO  = os.environ.get("TIANSHU_REPO", ".")
-
-V1 = (226, 208, 232)   # #E2D0E8
-V2 = (216, 209, 230)   # #D8D1E6
-V3 = (206, 197, 219)   # #CEC5DB
-
-DB = "/usr/share/desktop-base"
-DEBIAN_LOGO = os.path.join(DB, "debian-logos", "logo-64.png")
-CERA = os.path.join(DB, "ceratopsian-theme")
-WALL_SVG  = os.path.join(CERA, "wallpaper", "contents", "images", "1920x1080.svg")
-LOGIN_SVG = os.path.join(CERA, "login", "background.svg")
-LOCK_SVG  = os.path.join(CERA, "lockscreen", "contents", "images", "1920x1080.svg")
-GRUB_BG   = os.path.join(CERA, "grub", "grub-16x9.png")
-
-def require(path, what):
-    if not os.path.exists(path):
-        raise SystemExit("[TianShu] 缺 %s（%s）" % (what, path))
-    return path
-
-logo = require(DEBIAN_LOGO, "Debian 螺旋 logo")
-
-def gradient(size, top, bottom):
-    w, h = size
-    img = Image.new("RGB", (1, h))
-    d = ImageDraw.Draw(img)
-    for y in range(h):
-        t = y / max(h - 1, 1)
-        if t < 0.55:
-            u = t / 0.55
-            c = tuple(int(top[i] + (bottom[i] - top[i]) * u) for i in range(3))
-        else:
-            u = (t - 0.55) / 0.45
-            c = tuple(int(V2[i] + (V3[i] - V2[i]) * u) for i in range(3))
-        d.point((0, y), fill=c)
-    return img.resize((w, h), Image.BICUBIC)
-
-def paste_spiral(img, margin=28, size=64):
-    """右下角一枚小螺旋：官方资源原色原形，不拉伸变形。"""
-    sp = Image.open(logo).convert("RGBA")
-    if sp.size != (size, size):
-        sp = sp.resize((size, size), Image.NEAREST)  # logo-64 原生 64x64，不缩放
-    img.paste(sp, (img.width - size - margin, img.height - size - margin), sp)
-
-ply = os.path.join(STAGE, "usr/share/plymouth/themes/tianshu")
-cal = os.path.join(STAGE, "usr/share/calamares/branding/tianshu")
-bg  = os.path.join(STAGE, "usr/share/backgrounds")
-ico = os.path.join(STAGE, "usr/share/icons/hicolor/256x256/apps")
-th  = os.path.join(STAGE, "boot/grub/themes/tianshu")
-spl = os.path.join(STAGE, "bootloaders")
-tsd = os.path.join(STAGE, "usr/share/tianshu")
-for p in (ply, cal, bg, ico, th, spl, tsd):
-    os.makedirs(p, exist_ok=True)
-
-# ---- GRUB 启动画面：三阶紫罗兰渐变 + 右下角官方螺旋（无大圆、无方板、无碎字）
-for w, h, out in ((1024, 768, os.path.join(spl, "splash.png")),):
-    img = gradient((w, h), V1, V3)
-    paste_spiral(img)
-    img.save(out)
-
-# 安装后的系统所用 GRUB 主题背景（同一构图）
-img = gradient((1024, 768), V1, V3)
-paste_spiral(img)
-img.save(os.path.join(th, "tianshu-logo.png"))
-shutil.copy(os.path.join(th, "tianshu-logo.png"), os.path.join(bg, "tianshu-logo.png"))
-shutil.copy(os.path.join(th, "tianshu-logo.png"), os.path.join(ico, "tianshu-logo.png"))
-
-# GRUB 退默认：不生成 custom theme / theme.txt / desktop-image。
-# 菜单走 live-build 默认纯文本（ASCII），避免缺字形方框；tianshu-logo.png
-# 仅用于进桌面后的背景与图标，不再作 GRUB 背景。
-
-# Plymouth 角标：同一枚官方螺旋（原色原形）
-shutil.copy(logo, os.path.join(ply, "debian-spiral.png"))
-# Calamares 品牌页 logo 用同一枚官方螺旋（不自绘 logo）
-shutil.copy(logo, os.path.join(cal, "logo.png"))
-
-# 官方壁纸主题路径（写入 includes，由 hook 消费；不覆盖 desktop-base 上游文件）
-with open(os.path.join(tsd, "wallpaper-paths.conf"), "w", encoding="ascii") as f:
-    f.write("WALLPAPER=%s\n" % WALL_SVG)
-    f.write("LOGIN_BACKGROUND=%s\n" % LOGIN_SVG)
-    f.write("LOCKSCREEN=%s\n" % LOCK_SVG)
-    f.write("GRUB_BACKGROUND=%s\n" % GRUB_BG)
-
-# ---- 进度圆点（UI 元素，非 logo）
-def dot(path, color, size=32):
-    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    d.ellipse([4, 4, size - 5, size - 5], fill=color)
-    img.save(path)
-
-dot(os.path.join(ply, "progress_dot_on.png"),  (42, 36, 56, 255))
-dot(os.path.join(ply, "progress_dot_off.png"), V3 + (255,))
-
-# ---- 内核早期 fallback：16×16 单色 PPM（无横幅、无碎字）
 N = 16
 mono = Image.new("L", (N, N), 0)
 md = ImageDraw.Draw(mono)
@@ -237,16 +194,54 @@ md.rectangle([0, 0, N - 1, N - 1], outline=255)
 md.line([4, 8, 11, 8], fill=255)
 md.line([8, 4, 8, 11], fill=255)
 mp = mono.load()
-with open(os.path.join(tsd, "tianshu-logo.ppm"), "w", encoding="ascii") as f:
+with open(sys.argv[1], "w", encoding="ascii") as f:
     f.write("P3\n%d %d\n255\n" % (N, N))
     for y in range(N):
         f.write(" ".join("255 255 255" if mp[x, y] >= 128 else "0 0 0" for x in range(N)) + "\n")
-
-print("[TianShu] 启动资源：官方 Debian 螺旋点缀，壁纸走 desktop-base/ceratopsian-theme")
-PY
-[ -f "$STAGE/bootloaders/splash.png" ] || die "启动画面生成失败"
+PPMGEN
+[ -f "$STAGE/usr/share/plymouth/themes/tianshu/tianshu.script" ] || die "Plymouth 主题组装失败"
+[ -f "$STAGE/usr/share/grub/themes/tianshu/theme.txt" ] || die "GRUB 主题组装失败"
 
 # ---------------------------------------------------------------- 4 双版构建
+# 产物层（第三层）vga= 回归闸门：直接从 ISO 提取引导目录检查，不依赖构建中间态。
+verify_iso_boot() {
+    local iso="$1" label="$2" chk="$R/.iso-check"
+    rm -rf "$chk"
+    mkdir -p "$chk"
+    xorriso -osirrox on -indev "$iso" -extract /isolinux "$chk/isolinux" >/dev/null 2>&1 \
+        || { rm -rf "$chk"; die "$label ISO 提取 /isolinux 失败"; }
+    xorriso -osirrox on -indev "$iso" -extract /boot/grub "$chk/boot/grub" >/dev/null 2>&1 \
+        || { rm -rf "$chk"; die "$label ISO 提取 /boot/grub 失败"; }
+    # UEFI 的 efi.img 若内嵌 grub.cfg 也一并查（当前布局 UEFI 读 ISO 根 /boot/grub/grub.cfg）
+    if [ -f "$chk/boot/grub/efi.img" ] \
+        && mdir -i "$chk/boot/grub/efi.img" ::/EFI/BOOT 2>/dev/null | grep -qi 'grub\.cfg'; then
+        if mtype -i "$chk/boot/grub/efi.img" ::/EFI/BOOT/grub.cfg 2>/dev/null | grep -n 'vga=' >&2; then
+            rm -rf "$chk"; die "$label UEFI efi.img 内 grub.cfg 残留 vga="
+        fi
+    fi
+    if grep -RIn --include='*.cfg' 'vga=' "$chk" >&2; then
+        rm -rf "$chk"; die "$label ISO 引导配置残留 vga="
+    fi
+    grep -q 'menuentry "Graphical install"' "$chk/boot/grub/grub.cfg" \
+        || { rm -rf "$chk"; die "$label GRUB 缺 Graphical install"; }
+    grep -q 'Safe Graphics (compatibility mode)' "$chk/boot/grub/grub.cfg" \
+        || { rm -rf "$chk"; die "$label GRUB 缺 Safe Graphics"; }
+    grep -q 'Graphical install' "$chk/isolinux/menu.cfg" \
+        || { rm -rf "$chk"; die "$label isolinux 缺 Graphical install"; }
+    grep -q 'Safe Graphics (compatibility mode)' "$chk/isolinux/menu.cfg" \
+        || { rm -rf "$chk"; die "$label isolinux 缺 Safe Graphics"; }
+    grep -q 'menu default' "$chk/isolinux/menu.cfg" \
+        || { rm -rf "$chk"; die "$label isolinux 缺默认项"; }
+    grep -q '^timeout 50' "$chk/isolinux/isolinux.cfg" \
+        || { rm -rf "$chk"; die "$label isolinux timeout 非 5s"; }
+    [ -f "$chk/boot/grub/themes/tianshu/theme.txt" ] \
+        || { rm -rf "$chk"; die "$label 缺 GRUB 主题"; }
+    [ -f "$chk/isolinux/splash.png" ] \
+        || { rm -rf "$chk"; die "$label 缺 isolinux 背景"; }
+    rm -rf "$chk"
+    echo "[TianShu] $label ISO 引导校验通过：vga= 0 命中，菜单/主题/默认项齐全"
+}
+
 build_edition() {
     local ed="$1" label="$2" listfile="$3"
     # 换源重试：$4/$5 给出替代 mirror；缺省沿用全局 USTC（见下方 lb build 兜底）
@@ -264,8 +259,10 @@ build_edition() {
     # package-list / 引导模板 / preseed 残留混入本版。
     lb clean --all >/dev/null 2>&1 || true
     rm -rf config
-    # 引导退回 live-build 官方模板（/usr/share/live/build/bootloaders）：
-    #   BIOS 介质 = syslinux/isolinux，UEFI = grub-efi；不提供 config/bootloaders 覆盖。
+    # 引导模板：live-build 官方模板先铺底，再用仓库 config/bootloaders/ 覆盖：
+    #   BIOS 介质 = syslinux/isolinux，UEFI = grub-efi。
+    # 三个 append 入口（--bootappend-live / --bootappend-live-failsafe / install）均不带 vga=；
+    # live-build 默认 LB_BOOTAPPEND_LIVE_FAILSAFE 自带 vga=788，这里显式覆盖去掉。
     # 不传 --bootappend-install：摘掉 preseed/file 注入，语言/时区交回 d-i 首屏自选。
     # d-i 套件固定 trixie，d-i 镜像单独指向 deb.debian.org，避免镜像站缺 installer。
     lb config \
@@ -281,17 +278,22 @@ build_edition() {
         --apt-indices false \
         "${FIRMWARE_ARGS[@]}" \
         --linux-flavours amd64 \
-        --iso-application "TianShu OS" \
+        --iso-application "TianShu Heng OS" \
         --iso-publisher "Zishu Alliance" \
         --iso-volume "TIANSHU_OS" \
         --image-name "tianshu-$ed-$VER" \
         --bootappend-live "boot=live components quiet splash username=tianshu hostname=tianshu locales=zh_CN.UTF-8 timezone=Asia/Shanghai" \
+        --bootappend-live-failsafe "boot=live components memtest noapic noapm nodma nomce nosmp nosplash" \
         --mirror-bootstrap "${MIRROR}/" \
         --mirror-chroot "${MIRROR}/" \
         --mirror-chroot-security "${MIRROR_SEC}/" \
         --mirror-binary "${MIRROR}/" \
         --mirror-binary-security "${MIRROR_SEC}/" \
         --mirror-debian-installer "https://deb.debian.org/debian/"
+
+    # 仓库引导模板覆盖（无 vga=，自定义菜单顺序/主题）：lb config 后铺入
+    rm -rf config/bootloaders
+    cp -a "$R/config/bootloaders" config/bootloaders
 
     log "4 [$label] 放 package-lists / hooks / 白牌资源"
     mkdir -p config/package-lists config/hooks/normal
@@ -315,6 +317,15 @@ build_edition() {
     install -Dm644 "$R/configs/kde/sddm.conf"             config/includes.chroot/etc/sddm.conf.d/00-tianshu.conf
     install -Dm644 "$R/configs/kde/sddm/Main.qml"         config/includes.chroot/usr/share/sddm/themes/tianshu/Main.qml
     install -Dm644 "$R/configs/kde/sddm/theme.conf"       config/includes.chroot/usr/share/sddm/themes/tianshu/theme.conf
+    install -d config/includes.chroot/usr/share/sddm/themes/tianshu/assets
+    install -m644 "$R/sddm/assets/logo-dark-512.png"      config/includes.chroot/usr/share/sddm/themes/tianshu/assets/
+    install -m644 "$R/sddm/assets/avatar-mark-128.png"    config/includes.chroot/usr/share/sddm/themes/tianshu/assets/
+
+    # 引导阶段资源（includes.binary）：GRUB 主题 + isolinux 背景
+    rm -rf config/includes.binary
+    mkdir -p config/includes.binary/boot/grub/themes/tianshu config/includes.binary/isolinux
+    cp -a "$R/grub/theme/." config/includes.binary/boot/grub/themes/tianshu/
+    install -m644 "$R/grub/isolinux-splash-640x480.png" config/includes.binary/isolinux/splash.png
 
     # core 与用户态服务
     install -Dm755 "$CORE" config/includes.chroot/usr/bin/tianshu_core
@@ -362,6 +373,7 @@ build_edition() {
     # 产物落 live-build 工作区根：tianshu-<ed>-<ver>-amd64.hybrid.iso
     iso="$(find "$LIVE" -maxdepth 1 -type f \( -name '*.iso' -o -name '*.hybrid.iso' \) 2>/dev/null | sort | head -1)"
     [ -n "$iso" ] || die "没有 ISO 产出（$label）"
+    verify_iso_boot "$iso" "$label"
     cp -f "$iso" "$OUT/tianshu-$ed-$VER.iso"
     rm -f "$iso"
     # 立刻压缩并删原 ISO：workflow 的切片只匹配 *.iso.xz，同时省下临时空间。

@@ -1,0 +1,171 @@
+# 天枢恒 OS — Plymouth script 主题（三段，约 3s；纯 PNG 精灵，无字体依赖）
+# 0.0-1.0s  紫丁香细线自中心绽放（逐帧 stroke 生长，等价 stroke-dashoffset）
+# 1.0-2.0s  细线收束，天/枢/恒三字依次聚拢淡入（30ms 级错峰）
+# 2.0-3.0s  副标淡入后静置；密码/错误提示保留纯文本；退出平滑降透明度
+# 低内存/老硬件/reduce-motion → 由 init-top 选择 tianshu-reduced（仅天枢恒淡入）
+
+global.frame = 0;
+global.progress = 0.0;
+global.password = 0;
+global.done = 0;
+
+global.bg_top = [0.886, 0.816, 0.910];
+global.bg_bot = [0.808, 0.773, 0.859];
+
+global.line_img = [];
+for (i = 0; i < 48; i++)
+  {
+    name = sprintf("line/line_%02d.png", i);
+    global.line_img[i] = Image(name);
+  }
+
+global.glyph_tian = Image("glyph_tian.png");
+global.glyph_shu = Image("glyph_shu.png");
+global.glyph_heng = Image("glyph_heng.png");
+global.mark = Image("mark.png");
+global.tagline = Image("tagline.png");
+
+global.sp_line = Sprite(global.line_img[0]);
+global.sp_tian = Sprite(global.glyph_tian);
+global.sp_shu = Sprite(global.glyph_shu);
+global.sp_heng = Sprite(global.glyph_heng);
+global.sp_mark = Sprite(global.mark);
+global.sp_tag = Sprite(global.tagline);
+
+for (i = 0; i < 5; i++)
+  {
+    global.sp_mark.SetOpacity(0);
+    global.sp_tag.SetOpacity(0);
+  }
+global.sp_line.SetOpacity(0);
+global.sp_tian.SetOpacity(0);
+global.sp_shu.SetOpacity(0);
+global.sp_heng.SetOpacity(0);
+global.sp_mark.SetOpacity(0);
+global.sp_tag.SetOpacity(0);
+
+Window.SetBackgroundTopColor(global.bg_top[0], global.bg_top[1], global.bg_top[2]);
+Window.SetBackgroundBottomColor(global.bg_bot[0], global.bg_bot[1], global.bg_bot[2]);
+
+fun clamp01(v)
+  {
+    if (v < 0) return 0;
+    if (v > 1) return 1;
+    return v;
+  }
+
+fun layout()
+  {
+    W = Window.GetWidth();
+    H = Window.GetHeight();
+    gw = global.glyph_tian.GetWidth();
+    gh = global.glyph_tian.GetHeight();
+    gap = 10;
+    total = gw * 3 + gap * 2;
+    x0 = (W - total) / 2;
+    y0 = (H - gh) / 2 - 6;
+    global.sp_tian.SetX(x0);
+    global.sp_tian.SetY(y0);
+    global.sp_shu.SetX(x0 + gw + gap);
+    global.sp_shu.SetY(y0);
+    global.sp_heng.SetX(x0 + 2 * (gw + gap));
+    global.sp_heng.SetY(y0);
+
+    global.sp_line.SetX((W - global.line_img[0].GetWidth()) / 2);
+    global.sp_line.SetY(y0 + gh + 26);
+
+    mw = global.mark.GetWidth();
+    mh = global.mark.GetHeight();
+    global.sp_mark.SetX((W - mw) / 2);
+    global.sp_mark.SetY((H - mh) / 2);
+    tw = global.tagline.GetWidth();
+    global.sp_tag.SetX((W - tw) / 2);
+    global.sp_tag.SetY(y0 + gh + 18);
+  }
+
+fun refresh_callback()
+  {
+    global.frame = global.frame + 1;
+    t = global.frame / 50.0;   # 50Hz 刷新，约 3s 完成三段
+    layout();
+
+    # 1) 0.0-1.0s 线绽放
+    if (t < 1.0)
+      {
+        idx = Math.Int(t * 48);
+        if (idx > 47) idx = 47;
+        global.sp_line.SetImage(global.line_img[idx]);
+        global.sp_line.SetOpacity(clamp01(t * 2.2));
+        global.sp_tian.SetOpacity(0);
+        global.sp_shu.SetOpacity(0);
+        global.sp_heng.SetOpacity(0);
+        global.sp_tag.SetOpacity(0);
+        global.sp_mark.SetOpacity(0);
+      }
+    # 2) 1.0-2.0s 三字聚拢
+    else if (t < 2.0)
+      {
+        u = t - 1.0;
+        global.sp_line.SetOpacity(clamp01(1.0 - u * 2.4) * 0.85);
+        global.sp_tian.SetOpacity(clamp01(u / 0.28));
+        global.sp_shu.SetOpacity(clamp01((u - 0.12) / 0.28));
+        global.sp_heng.SetOpacity(clamp01((u - 0.24) / 0.28));
+        global.sp_tag.SetOpacity(0);
+        global.sp_mark.SetOpacity(0);
+      }
+    # 3) 2.0-3.0s 副标淡入 + 静置
+    else
+      {
+        u = t - 2.0;
+        global.sp_line.SetOpacity(0);
+        global.sp_tian.SetOpacity(clamp01(1.0 - u * 0.35));
+        global.sp_shu.SetOpacity(clamp01(1.0 - u * 0.35));
+        global.sp_heng.SetOpacity(clamp01(1.0 - u * 0.35));
+        global.sp_tag.SetOpacity(clamp01(u / 0.6));
+        global.sp_mark.SetOpacity(clamp01(u / 0.8) * 0.0);
+      }
+
+    if (global.password == 1)
+      {
+        global.sp_line.SetOpacity(0);
+        global.sp_tian.SetOpacity(global.sp_tian.GetOpacity() * 0.5);
+        global.sp_shu.SetOpacity(global.sp_shu.GetOpacity() * 0.5);
+        global.sp_heng.SetOpacity(global.sp_heng.GetOpacity() * 0.5);
+        global.sp_tag.SetOpacity(global.sp_tag.GetOpacity() * 0.5);
+      }
+  }
+
+Plymouth.SetRefreshFunction(refresh_callback);
+
+fun boot_progress_callback(duration, progress)
+  {
+    global.progress = progress;
+    if (progress >= 1.0)
+      {
+        global.done = 1;
+      }
+  }
+Plymouth.SetBootProgressFunction(boot_progress_callback);
+
+fun display_normal_callback()
+  {
+    global.password = 0;
+  }
+Plymouth.SetDisplayNormalFunction(display_normal_callback);
+
+fun display_password_callback(prompt, bullets)
+  {
+    global.password = 1;
+  }
+Plymouth.SetDisplayPasswordFunction(display_password_callback);
+
+fun quit_callback()
+  {
+    global.sp_line.SetOpacity(0);
+    global.sp_tian.SetOpacity(0);
+    global.sp_shu.SetOpacity(0);
+    global.sp_heng.SetOpacity(0);
+    global.sp_tag.SetOpacity(0);
+    global.sp_mark.SetOpacity(0);
+  }
+Plymouth.SetQuitFunction(quit_callback);
