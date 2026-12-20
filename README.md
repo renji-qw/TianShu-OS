@@ -2,6 +2,8 @@
 
 <img src="https://capsule-render.vercel.app/api?type=waving&color=0:E2D0E8,50:D8D1E6,100:CEC5DB&text=TianShu%20OS&desc=%E5%A4%A9%E6%9E%A2%20%C2%B7%20%E6%B6%8C%E7%8E%B0%E5%BC%8F%E6%93%8D%E4%BD%9C%E7%B3%BB%E7%BB%9F&fontColor=2A2438&fontSize=60&descSize=16&descAlignY=70&animation=twinkling" width="100%" />
 
+<p align="center"><img src="assets/logo-tianshuheng.png" width="100%" alt="天枢恒 · Serene · Resilient · Essential"></p>
+
 *“玄之又玄，众妙之门。”*
 
 [![Star](https://img.shields.io/badge/Star-结个善缘-E2D0E8?style=flat-square&logo=github&logoColor=0A0A0A&labelColor=E2D0E8)](#)
@@ -12,6 +14,10 @@
 ---
 
 ### 序 · 缘起：紫气东来
+
+<p align="center"><img src="assets/logo-origin.png" width="100%" alt="天枢 OS 诞生计划"></p>
+
+<p align="center"><sub>诞生计划 · Peace · Co-creation · Openness</sub></p>
 
 *“上善若水。水善利万物而不争。”*
 
@@ -29,13 +35,13 @@
 
 | 色彩阶级 | 视觉呈现 | 应用场景 | HEX 色值 |
 | :---: | :--- | :--- | :--- |
-| **第一阶** | <div align="center"><div style="width:80px;height:30px;background-color:#E2D0E8;border-radius:4px;"></div></div> | 薄暮丁香紫 (主背景) | `#E2D0E8` |
-| **第二阶** | <div align="center"><div style="width:80px;height:30px;background-color:#D8D1E6;border-radius:4px;"></div></div> | 暮色灰紫 (侧边栏) | `#D8D1E6` |
-| **第三阶** | <div align="center"><div style="width:80px;height:30px;background-color:#CEC5DB;border-radius:4px;"></div></div> | 薰衣草灰 (选中态) | `#CEC5DB` |
+| **第一阶** · 薄暮丁香紫 | <div align="center"><div style="width:80px;height:30px;background-color:#E2D0E8;border-radius:4px;"></div></div> | 主背景 | `#E2D0E8` |
+| **第二阶** · 暮色灰紫 | <div align="center"><div style="width:80px;height:30px;background-color:#D8D1E6;border-radius:4px;"></div></div> | 侧边栏 | `#D8D1E6` |
+| **第三阶** · 薰衣草灰 | <div align="center"><div style="width:80px;height:30px;background-color:#CEC5DB;border-radius:4px;"></div></div> | 选中态 | `#CEC5DB` |
 
 </div>
 
-> 开机动画的「天枢」二字暂由系统 CJK 字体实时渲染（**手写体待补**），不阻塞构建；日后可置入 `assets/tianshu-font.ttf`（须为 OFL 等自由授权）。
+> 两份定稿 SVG 已就位，Plymouth 深紫罗兰输出与 tagline 已验证无乱码、对比度良好；手写体 `assets/tianshu-font.ttf`（须 OFL 等自由授权）仍待补，可一键替换、不阻塞构建；标识采鼠尾草绿×淡紫×奶黄的克制撞色，与三阶紫罗兰界面同源。
 
 ---
 
@@ -70,6 +76,8 @@ Debian 定点底座强制 Btrfs 筋骨，每逢更新，必先静默打一重“
 我们拒绝在镜像中塞满冗余商店与无用驱动。插盘点火，直入安装向导；欲先试者可选 Live 试用；输入法等生态最小离线预置，联网续静默补齐。
 
 装完即用，不染纤尘。
+
+> **当前进度**：构建层已迁 Debian stable(trixie) 定点底座，GRUB 双引导回归，Plymouth 开机动画已验证；GRUB 主题与 SDDM 在 UEFI/Legacy QEMU 双模式校验中，未验部分一律标注「未验证」。
 
 > **告诫**：此版本尚在筑基期（Beta 测试），切勿装于承载你毕生心血的生产力主力机上。
 
