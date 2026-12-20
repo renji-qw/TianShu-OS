@@ -5,7 +5,7 @@
 *“玄之又玄，众妙之门。”*
 
 [![Star](https://img.shields.io/badge/Star-结个善缘-E2D0E8?style=flat-square&logo=github&logoColor=0A0A0A&labelColor=E2D0E8)](#)
-[![License](https://img.shields.io/badge/License-AGPL--3.0-0A0A0A?style=flat-square)](#)
+[![License](https://img.shields.io/badge/License-MIT-0A0A0A?style=flat-square)](#)
 
 </div>
 
@@ -94,7 +94,7 @@ Debian 定点底座强制 Btrfs 筋骨，每逢更新，必先静默打一重“
 
 <details>
 <summary><b>问：此法宝，作价几何？</b></summary>
-<p>答：上善若水。完全开源，完全免费（AGPL-3.0-only）。你若有缘，点个 Star 即可；若想同行，随时欢迎。</p>
+<p>答：上善若水。完全开源，完全免费（MIT）。你若有缘，点个 Star 即可；若想同行，随时欢迎。</p>
 </details>
 
 <br>

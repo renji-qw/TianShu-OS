@@ -1,6 +1,6 @@
 # TianShu OS — native C 侧分层骨架
 
-© 2026 紫枢联合组织 (Zishu Alliance) · AGPL-3.0-only
+© 2026 紫枢联合组织 (Zishu Alliance) · MIT
 
 本次新建的 C 侧外围骨架，与 Rust core（`core/src/main.rs`）按 ABI 对齐。
 **五组方程、中宫黑板语义与动力学常量仍在 Rust core**，本目录不重写算法，

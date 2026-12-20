@@ -1,5 +1,9 @@
-/* SPDX-License-Identifier: AGPL-3.0-only
+/* SPDX-License-Identifier: MIT
  * Copyright (C) 2026 紫枢联合组织 (Zishu Alliance)
+ * 日期：2026
+ * 作用：native C 骨架模块（drv）：分层接口的最小可编译实现
+ * 能否删除：可删（规划中骨架）
+ * 为什么：当前 CI 不编译 ctest、产品入口不调用；删除不影响现有 ISO，但为未来接入保留
  *
  * 职责：帧缓冲设备节点探测与一行摘要输出；不做绘制（栅格/字形在 codec 层）。
  * 所属层：drv

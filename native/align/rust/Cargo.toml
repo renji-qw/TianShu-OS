@@ -1,8 +1,18 @@
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 紫枢联合组织 (Zishu Alliance)
+# 职责：Rust 侧 ABI 回显工具 tianshu_align_dump 的构建元数据。
+# 所属层：native/align（ABI 镜像校验）
+# 作者：紫枢联合组织
+# 日期：2026
+# 作用：Rust 侧 ABI 回显工具 tianshu_align_dump 的构建元数据
+# 能否删除：可删（建议保留）
+# 为什么：仅 ABI 对齐校验工具，不进产品 ISO；删除不影响构建，但失去 C/Rust 一致性检查
+
 [package]
 name = "tianshu_align_dump"
 version = "1.0.3-beta"
 edition = "2021"
-license = "AGPL-3.0-only"
+license = "MIT"
 
 [profile.release]
 strip = true

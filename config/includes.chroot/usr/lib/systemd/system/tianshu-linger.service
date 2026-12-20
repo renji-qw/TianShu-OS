@@ -1,5 +1,10 @@
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 # Copyright (C) 2026 紫枢联合组织 / TianShu OS Project
+#
+# 日期：2026
+# 作用：systemd 服务单元（开机任务/看门狗）
+# 能否删除：不可删
+# 为什么：ISO 产品内容或构建输入，删除会改变引导/视觉/安装/服务行为
 #
 # 天枢 OS — 为首个普通用户开启 linger：
 #   systemd --user 在用户首次登录时启动；开启 linger 后，用户未登录时实例也能存活。

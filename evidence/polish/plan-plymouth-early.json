@@ -1,0 +1,10 @@
+[
+  {"at": 3.0, "key": "down down down ret", "gap": 0.2},
+  {"at": 4.0, "key": "down ret", "gap": 0.2},
+  {"at": 6.0, "shot": "01-line"},
+  {"at": 7.0, "shot": "02-line-end"},
+  {"at": 8.0, "shot": "03-glyphs"},
+  {"at": 9.0, "shot": "04-glyphs-end"},
+  {"at": 10.0, "shot": "05-tagline"},
+  {"at": 12.0, "shot": "06-hold"}
+]

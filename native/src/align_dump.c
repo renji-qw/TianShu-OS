@@ -1,5 +1,9 @@
-/* SPDX-License-Identifier: AGPL-3.0-only
+/* SPDX-License-Identifier: MIT
  * Copyright (C) 2026 紫枢联合组织 (Zishu Alliance)
+ * 日期：2026
+ * 作用：native C 骨架模块（入口）：分层接口的最小可编译实现
+ * 能否删除：可删（规划中骨架）
+ * 为什么：当前 CI 不编译 ctest、产品入口不调用；删除不影响现有 ISO，但为未来接入保留
  *
  * 职责：C 侧 ABI 回显入口：读 bin → 逐字段打印，仅反序列化，不跑方程。
  * 所属层：入口（非分层模块）

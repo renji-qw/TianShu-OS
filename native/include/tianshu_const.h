@@ -1,5 +1,9 @@
-/* SPDX-License-Identifier: AGPL-3.0-only
+/* SPDX-License-Identifier: MIT
  * Copyright (C) 2026 紫枢联合组织 (Zishu Alliance)
+ * 日期：2026
+ * 作用：C 侧 ABI 层与外围骨架的常量唯一来源
+ * 能否删除：不可删
+ * 为什么：构建或 ABI 契约的核心，删除后无法编译/无法出 ISO
  *
  * tianshu_const.h - 常量唯一来源（C 侧）。
  *

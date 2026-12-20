@@ -1,5 +1,9 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 // Copyright (C) 2026 紫枢联合组织 (Zishu Alliance)
+// 日期：2026
+// 作用：Rust 侧 ABI 镜像反序列化回显，与 C 侧逐字段比对
+// 能否删除：可删（建议保留）
+// 为什么：仅 ABI 对齐校验工具，不进产品 ISO；删除不影响构建，但失去 C/Rust 一致性检查
 //
 // Rust 侧 ABI 镜像：由 native/include/tianshu.h 的 TS_Blackboard 一次性生成
 // 并在 ALIGN.md 登记（构建期无 bindgen 时采用一次性生成，禁止手写第二份常量）。

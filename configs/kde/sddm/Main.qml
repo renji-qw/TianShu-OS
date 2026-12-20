@@ -3,6 +3,16 @@ import QtQuick.Controls 2.15
 import QtQuick.Layouts 1.15
 import QtQuick.Window 2.15 // 引入 Window 模块以获取屏幕尺寸
 
+
+// SPDX-License-Identifier: MIT
+// Copyright (C) 2026 紫枢联合组织 / TianShu OS Project
+// 职责：SDDM 登录界面（极简无时钟 + 三阶紫罗兰毛玻璃卡片）。
+// 所属层：configs/kde（显示管理器主题）
+// 作者：紫枢联合组织
+// 日期：2026
+// 作用：KDE 桌面与 SDDM 视觉配置（三阶紫罗兰）
+// 能否删除：不可删
+// 为什么：ISO 产品内容或构建输入，删除会改变引导/视觉/安装行为
 // TianShu OS — 极简无时钟登录界面（三阶紫罗兰毛玻璃卡片 + 官方 ceratopsian 壁纸）
 Rectangle {
     id: root

@@ -1,0 +1,9 @@
+[
+  {"at": 3.0, "shot": "01-legacy-menu"},
+  {"at": 4.0, "key": "ret"},
+  {"at": 16.0, "shot": "02-plymouth-line"},
+  {"at": 17.0, "shot": "03-plymouth-glyphs"},
+  {"at": 18.0, "shot": "04-plymouth-tagline"},
+  {"at": 40.0, "shot": "05-login"},
+  {"at": 60.0, "shot": "06-desktop"}
+]

@@ -1,9 +1,19 @@
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 紫枢联合组织 / TianShu OS Project
+# 职责：SDDM 主题元数据（名称 / 作者 / 协议 / 主脚本入口）。
+# 所属层：sddm/themes（显示管理器主题）
+# 作者：紫枢联合组织
+# 日期：2026
+# 作用：注入 ISO 的资源：服务/主题/桌面配置/工具脚本
+# 能否删除：不可删
+# 为什么：ISO 产品内容或构建输入，删除会改变引导/视觉/安装行为
+
 [SddmGreeterTheme]
 Name=天枢
 Description=天枢 OS · 三阶紫罗兰
 Author=紫枢联合组织
-Copyright=AGPL-3.0-only
-License=AGPL-3.0-only
+Copyright=MIT
+License=MIT
 Type=sddm-theme
 Version=1.0
 Website=https://github.com/renji-qw/TianShu-OS

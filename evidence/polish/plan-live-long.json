@@ -1,0 +1,10 @@
+[
+  {"at": 3.0, "key": "down down down ret", "gap": 0.2},
+  {"at": 4.0, "key": "down ret", "gap": 0.2},
+  {"at": 15.0, "shot": "01-plymouth-15s"},
+  {"at": 30.0, "shot": "02-plymouth-30s"},
+  {"at": 50.0, "shot": "03-boot-50s"},
+  {"at": 75.0, "shot": "04-boot-75s"},
+  {"at": 100.0, "shot": "05-boot-100s"},
+  {"at": 130.0, "shot": "06-boot-130s"}
+]

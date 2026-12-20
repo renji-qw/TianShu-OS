@@ -1,6 +1,11 @@
 #!/bin/bash
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 # Copyright (C) 2026 紫枢联合组织 / TianShu OS Project
+#
+# 日期：2026
+# 作用：live-build 阶段钩子（chroot 品牌注入 / binary 产物校验）
+# 能否删除：不可删
+# 为什么：ISO 产品内容或构建输入，删除会改变引导/视觉/安装/服务行为
 #
 # 天枢 OS — chroot 定制 hook（取代旧 Arch 版 scripts/customize_airootfs.sh）
 # 由 live-build 在 chroot 阶段以 root 执行；此处只做「口径」与「白牌」，

@@ -1,0 +1,9 @@
+[
+  {"at": 5.0, "shot": "01-uefi-menu"},
+  {"at": 6.0, "key": "ret"},
+  {"at": 9.0, "shot": "02-plymouth-line"},
+  {"at": 11.0, "shot": "03-plymouth-glyphs"},
+  {"at": 13.0, "shot": "04-plymouth-tagline"},
+  {"at": 32.0, "shot": "05-login"},
+  {"at": 50.0, "shot": "06-desktop"}
+]

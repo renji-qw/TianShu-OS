@@ -1,6 +1,6 @@
 # native/ 与 Rust core 对齐登记（ALIGN.md）
 
-© 2026 紫枢联合组织 (Zishu Alliance) · AGPL-3.0-only
+© 2026 紫枢联合组织 (Zishu Alliance) · MIT
 
 ## 边界（不可越）
 

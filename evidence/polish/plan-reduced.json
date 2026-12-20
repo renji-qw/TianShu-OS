@@ -1,0 +1,8 @@
+[
+  {"at": 4.0, "key": "tab"},
+  {"at": 4.6, "type": " tianshu.reduce_motion=1 tianshu.greeter=1", "char_gap": 0.03},
+  {"at": 7.0, "key": "ret"},
+  {"at": 10.0, "shot": "01-reduced-plymouth"},
+  {"at": 28.0, "shot": "02-sddm-greeter"},
+  {"at": 40.0, "shot": "03-reduced-desktop"}
+]

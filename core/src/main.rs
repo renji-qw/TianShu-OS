@@ -1,5 +1,9 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 // Copyright (C) 2025-2026 紫枢联合组织 / TianShu OS Project
+// 日期：2026
+// 作用：天枢 core 运行时入口：黑板共享内存 + 四象阵线程 + 五组动力学方程
+// 能否删除：不可删
+// 为什么：构建或 ABI 契约的核心，删除后无法编译/无法出 ISO
 // 硬件级架构：黑板共享内存 + 四组独立状态机 + 中断式事件驱动
 //!
 //! 职责：天枢 core 运行时入口——中宫黑板（`Blackboard`）加四象阵线程，

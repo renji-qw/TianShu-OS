@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 # Copyright (C) 2026 紫枢联合组织 (Zishu Alliance)
 #
 # native C 侧分层骨架。编译器只在构建期出现，不安装进任何最终镜像；

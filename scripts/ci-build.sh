@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 # Copyright (C) 2026 紫枢联合组织 / TianShu OS Project
+# 日期：2026
+# 作用：CI 构建入口：live-build 编双版 ISO + 产物校验 + 切片上传
+# 能否删除：不可删
+# 为什么：构建或 ABI 契约的核心，删除后无法编译/无法出 ISO
 #
 # 天枢 OS —— 构建脚本（Debian stable/trixie + live-build，全白牌）
 #

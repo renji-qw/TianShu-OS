@@ -1,0 +1,10 @@
+[
+  {"at": 3.0, "shot": "01-menu"},
+  {"at": 3.5, "key": "down down down ret", "gap": 0.2},
+  {"at": 4.4, "key": "down ret", "gap": 0.2},
+  {"at": 14.0, "shot": "02-plymouth-line"},
+  {"at": 15.0, "shot": "03-plymouth-glyphs"},
+  {"at": 16.0, "shot": "04-plymouth-tagline"},
+  {"at": 40.0, "shot": "05-login"},
+  {"at": 60.0, "shot": "06-desktop"}
+]

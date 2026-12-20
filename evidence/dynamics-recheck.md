@@ -1,6 +1,6 @@
 # 动力学方程复核与修复记录（本轮）
 
-© 2026 紫枢联合组织 · AGPL-3.0-only
+© 2026 紫枢联合组织 · MIT
 
 范围：仅 `core/src/main.rs` 的 `group_dynamics` 与其单测。未动 native/、config/、引导层、README/CHANGELOG 叙述、版本值。
 

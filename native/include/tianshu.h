@@ -1,5 +1,9 @@
-/* SPDX-License-Identifier: AGPL-3.0-only
+/* SPDX-License-Identifier: MIT
  * Copyright (C) 2026 紫枢联合组织 (Zishu Alliance)
+ * 日期：2026
+ * 作用：C/Rust 共用 ABI 的唯一来源（结构体、枚举、字节序）
+ * 能否删除：不可删
+ * 为什么：构建或 ABI 契约的核心，删除后无法编译/无法出 ISO
  *
  * tianshu.h - 对外总头：C / Rust 共用 ABI 的唯一来源。
  *

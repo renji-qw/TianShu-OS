@@ -3,7 +3,7 @@
 # 产物：构建容器内 out/*.iso.xz；切片后上传到 tag v1.0.3-beta 的 Release。
 # 注意：TAG 与 scripts/ci-build.sh 的 VER、core/Cargo.toml 版本值必须同值。
 name: Build
-on: [workflow_dispatch, push]
+on: [workflow_dispatch]
 permissions: { contents: write }
 jobs:
   build:

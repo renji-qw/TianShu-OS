@@ -1,3 +1,11 @@
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 紫枢联合组织 / TianShu OS Project
+#
+# 日期：2026
+# 作用：live-build 软件包清单（分级：底座/幻境/轻量）
+# 能否删除：不可删
+# 为什么：ISO 产品内容或构建输入，删除会改变引导/视觉/安装/服务行为
+#
 # 天枢 OS — 幻境版（KDE Plasma 6）追加包
 # 三阶紫罗兰 / 12px 圆角毛玻璃由 configs/kde/ 原样投放，不在此处改动视觉参数。
 kde-plasma-desktop
