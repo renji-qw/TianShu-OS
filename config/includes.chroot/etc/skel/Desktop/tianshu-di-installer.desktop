@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=安装系统
+Name[zh_CN]=安装系统
+Name[en]=Install System
+Comment=用 Debian 安装器（GTK 图形界面）把天枢 OS 安装到磁盘
+Comment[zh_CN]=用 Debian 安装器（GTK 图形界面）把天枢 OS 安装到磁盘
+Comment[en]=Install TianShu OS to disk with the GTK debian-installer
+Exec=sudo -E /usr/sbin/debian-installer-launcher
+Icon=debian-installer-launcher
+Terminal=false
+Categories=System;
+Keywords=install;debian-installer;安装;
+StartupNotify=true

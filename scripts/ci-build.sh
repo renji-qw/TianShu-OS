@@ -64,8 +64,8 @@ set_apt_sources "$MIRROR" "$MIRROR_SEC"
 apt-get update -qq || true
 if ! apt-cache show live-build >/dev/null 2>&1; then
     warn "USTC 源取不到索引，回落 deb.debian.org"
-    MIRROR="http://deb.debian.org/debian"
-    MIRROR_SEC="http://deb.debian.org/debian-security"
+    MIRROR="https://deb.debian.org/debian"
+    MIRROR_SEC="https://deb.debian.org/debian-security"
     set_apt_sources "$MIRROR" "$MIRROR_SEC"
     apt-get update -qq || die "apt 源均不可用"
 fi
@@ -78,7 +78,7 @@ apt-get install -y --no-install-recommends \
     live-build debootstrap squashfs-tools xorriso grub2-common grub-efi-amd64-bin \
     mtools dosfstools plymouth plymouth-themes desktop-base \
     python3 python3-pil python3-fonttools fonts-noto-cjk \
-    gcc libc6-dev musl-tools ca-certificates curl xz-utils
+    gcc libc6-dev musl-tools ca-certificates curl xz-utils file
 
 # ---------------------------------------------------------------- 2 core（rustup + RsProxy）
 log "2 core（rustup + RsProxy → x86_64-unknown-linux-musl）"
@@ -260,15 +260,21 @@ build_edition() {
     fi
     log "4 [$label] lb config（源：$MIRROR）"
     cd "$LIVE"
-    # 每版重建 config：上一版 edition 的 package-list 若残留，会把两版包混装。
-    lb clean >/dev/null 2>&1 || true
+    # 每版从干净工作区重建（--all 同时清 cache），避免上一版 edition 的
+    # package-list / 引导模板 / preseed 残留混入本版。
+    lb clean --all >/dev/null 2>&1 || true
     rm -rf config
+    # 引导退回 live-build 官方模板（/usr/share/live/build/bootloaders）：
+    #   BIOS 介质 = syslinux/isolinux，UEFI = grub-efi；不提供 config/bootloaders 覆盖。
+    # 不传 --bootappend-install：摘掉 preseed/file 注入，语言/时区交回 d-i 首屏自选。
+    # d-i 套件固定 trixie，d-i 镜像单独指向 deb.debian.org，避免镜像站缺 installer。
     lb config \
         --architectures amd64 \
         --distribution trixie \
+        --debian-installer-distribution trixie \
         --archive-areas "main contrib non-free non-free-firmware" \
         --binary-images iso-hybrid \
-        --bootloaders "grub-efi,grub-pc" \
+        --bootloaders "grub-efi,syslinux" \
         --debian-installer live \
         --debian-installer-gui true \
         --source false \
@@ -280,15 +286,15 @@ build_edition() {
         --iso-volume "TIANSHU_OS" \
         --image-name "tianshu-$ed-$VER" \
         --bootappend-live "boot=live components quiet splash username=tianshu hostname=tianshu locales=zh_CN.UTF-8 timezone=Asia/Shanghai" \
-        --bootappend-install "preseed/file=/cdrom/install/preseed.cfg locale=en_US.UTF-8 keymap=us timezone=Asia/Shanghai" \
         --mirror-bootstrap "${MIRROR}/" \
         --mirror-chroot "${MIRROR}/" \
         --mirror-chroot-security "${MIRROR_SEC}/" \
         --mirror-binary "${MIRROR}/" \
-        --mirror-binary-security "${MIRROR_SEC}/"
+        --mirror-binary-security "${MIRROR_SEC}/" \
+        --mirror-debian-installer "https://deb.debian.org/debian/"
 
-    log "4 [$label] 放 package-lists / hooks / preseed / 白牌资源"
-    mkdir -p config/package-lists config/hooks/normal config/bootloaders config/includes.binary/install
+    log "4 [$label] 放 package-lists / hooks / 白牌资源"
+    mkdir -p config/package-lists config/hooks/normal
     install -Dm644 "$R/config/package-lists/tianshu-base.list.chroot" \
         "config/package-lists/00-tianshu-base.list.chroot"
     install -Dm644 "$R/config/package-lists/$listfile" "config/package-lists/10-$listfile"
@@ -296,10 +302,6 @@ build_edition() {
         "config/hooks/normal/0100-tianshu.chroot"
     install -Dm755 "$R/config/hooks/normal/0200-tianshu-grub.binary" \
         "config/hooks/normal/0200-tianshu-grub.binary"
-    # d-i preseed 必须放 includes.binary/install → ISO /cdrom/install/preseed.cfg。
-    # 放进 config/preseed/ 会被 live-build 当 chroot 阶段 debconf preseed 执行
-    # （解析 d-i 行取不到包名 → dpkg-reconfigure 无参数 → 构建失败）。
-    install -Dm644 "$R/config/preseed/00-tianshu.cfg" "config/includes.binary/install/preseed.cfg"
 
     # 白牌资源：仓库内 includes.chroot + 脚本生成物
     rm -rf config/includes.chroot
@@ -322,10 +324,6 @@ build_edition() {
     fi
     install -Dm644 "$R/configs/tianshu.service" config/includes.chroot/usr/lib/systemd/user/tianshu.service
 
-    # GRUB 白牌模板（退默认：纯文本菜单，不装 splash/theme）
-    rm -rf config/bootloaders/grub-pc
-    cp -a "$R/config/bootloaders/grub-pc" config/bootloaders/grub-pc
-
     # 逐版策略：幻境版不挂 memguard，轻量版默认挂
     case "$ed" in
         huanjing) sed -i 's/^ENABLED=.*/ENABLED=0/' config/includes.chroot/etc/tianshu/memguard.conf ;;
@@ -335,16 +333,25 @@ build_edition() {
     log "4 [$label] lb build"
     local blog="/tmp/ts-lb-$ed.log"
     if ! lb build >"$blog" 2>&1; then
-        # USTC 镜像偶发缺包（chroot 阶段下载失败）：换 deb.debian.org 重建一次。
-        # 仅当本次仍在 USTC 时重试，避免两个源都失败后无限递归。
-        if [ "$MIRROR" = "http://mirrors.ustc.edu.cn/debian" ]; then
-            warn "$label 从 USTC 构建失败，换 deb.debian.org 重建一次"
+        # 国内镜像偶发缺包/断链：按 USTC → 清华 TUNA → deb.debian.org 逐级重建一次。
+        local NEXT_MIRROR="" NEXT_SEC=""
+        case "$MIRROR" in
+            http://mirrors.ustc.edu.cn/debian)
+                NEXT_MIRROR="https://mirrors.tuna.tsinghua.edu.cn/debian"
+                NEXT_SEC="https://mirrors.tuna.tsinghua.edu.cn/debian-security"
+                ;;
+            https://mirrors.tuna.tsinghua.edu.cn/debian)
+                NEXT_MIRROR="https://deb.debian.org/debian"
+                NEXT_SEC="https://deb.debian.org/debian-security"
+                ;;
+        esac
+        if [ -n "$NEXT_MIRROR" ]; then
+            warn "$label 从 $MIRROR 构建失败，换 $NEXT_MIRROR 重建一次"
             tail -n 15 "$blog" >&2
-            build_edition "$ed" "$label" "$listfile" \
-                "http://deb.debian.org/debian" "http://deb.debian.org/debian-security"
+            build_edition "$ed" "$label" "$listfile" "$NEXT_MIRROR" "$NEXT_SEC"
             return $?
         fi
-        printf '!! lb build 失败（%s，已试 USTC 与 deb.debian.org），日志尾部：\n' "$label" >&2
+        printf '!! lb build 失败（%s，已试 USTC/TUNA/deb.debian.org），日志尾部：\n' "$label" >&2
         tail -n 60 "$blog" >&2
         exit 1
     fi
@@ -365,8 +372,14 @@ build_edition() {
 mkdir -p "$OUT" "$LIVE"
 # 必须清空 out/：workflow 遍历 out/ 上传，残留旧 ISO 会被一起切片并 clobber 到 Release。
 rm -rf "${OUT:?}"/*
-build_edition huanjing  "幻境版" tianshu-huanjing.list.chroot
-build_edition qingliang "轻量版" tianshu-qingliang.list.chroot
+# 默认两版全出；本地分层验证可用 TS_EDITIONS="qingliang" 只出单版。
+for ed in ${TS_EDITIONS:-huanjing qingliang}; do
+    case "$ed" in
+        huanjing)  build_edition huanjing  "幻境版" tianshu-huanjing.list.chroot ;;
+        qingliang) build_edition qingliang "轻量版" tianshu-qingliang.list.chroot ;;
+        *) die "未知版本：$ed" ;;
+    esac
+done
 
 # ---------------------------------------------------------------- 5 收尾
 log "5 产物"

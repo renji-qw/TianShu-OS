@@ -9,6 +9,7 @@ plymouth
 plymouth-themes
 desktop-base
 calamares
+debian-installer-launcher
 btrfs-progs
 snapper
 grub-efi-amd64-bin
