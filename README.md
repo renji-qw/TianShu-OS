@@ -29,13 +29,13 @@
 
 | 色彩阶级 | 视觉呈现 | 应用场景 | HEX 色值 |
 | :---: | :--- | :--- | :--- |
-| **第一阶** | <div align="center"><div style="width:80px;height:30px;background-color:#E2D0E8;border-radius:4px;"></div></div> | 薄暮丁香紫 (主背景) | `#E2D0E8` |
-| **第二阶** | <div align="center"><div style="width:80px;height:30px;background-color:#D8D1E6;border-radius:4px;"></div></div> | 暮色灰紫 (侧边栏) | `#D8D1E6` |
-| **第三阶** | <div align="center"><div style="width:80px;height:30px;background-color:#CEC5DB;border-radius:4px;"></div></div> | 薰衣草灰 (选中态) | `#CEC5DB` |
+| **第一阶** | <div align="center"><div style="width:80px;height:30px;background-color:#E2D0E8;border-radius:4px;"></div></div> | 主背景 | `#E2D0E8` |
+| **第二阶** | <div align="center"><div style="width:80px;height:30px;background-color:#D8D1E6;border-radius:4px;"></div></div> | 侧边栏 | `#D8D1E6` |
+| **第三阶** | <div align="center"><div style="width:80px;height:30px;background-color:#CEC5DB;border-radius:4px;"></div></div> | 选中态 | `#CEC5DB` |
 
 </div>
 
-> 开机动画的「天枢」二字暂由系统 CJK 字体实时渲染（**手写体待补**），不阻塞构建；日后可置入 `assets/tianshu-font.ttf`（须为 OFL 等自由授权）。
+> 开机动画的标识已有定稿矢量 SVG；手写体 `assets/tianshu-font.ttf`（须为 OFL 等自由授权）仍待补，可一键替换、不阻塞构建。
 
 ---
 
@@ -70,6 +70,8 @@ Debian 定点底座强制 Btrfs 筋骨，每逢更新，必先静默打一重“
 我们拒绝在镜像中塞满冗余商店与无用驱动。插盘点火，直入安装向导；欲先试者可选 Live 试用；输入法等生态最小离线预置，联网续静默补齐。
 
 装完即用，不染纤尘。
+
+> **当前进度**：构建层已迁 Debian stable(trixie) 定点底座、GRUB 双引导回归、Plymouth 开机动画已验证；GRUB 主题与 SDDM 在 UEFI/Legacy QEMU 双模式校验中，未验部分一律标注「未验证」。
 
 > **告诫**：此版本尚在筑基期（Beta 测试），切勿装于承载你毕生心血的生产力主力机上。
 
