@@ -6,3 +6,5 @@ out/
 core/target/
 native/build/
 native/align/rust/target/
+__pycache__/
+*.pyc
