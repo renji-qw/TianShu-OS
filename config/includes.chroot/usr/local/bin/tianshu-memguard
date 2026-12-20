@@ -24,7 +24,6 @@ load_conf() {
     [ -f "$CONF" ] && . "$CONF"
     ENABLED="${ENABLED:-0}"
     THRESHOLD_MB="${THRESHOLD_MB:-$DEFAULT_THRESHOLD_MB}"
-    INTERVAL="${INTERVAL:-$INTERVAL}"
 }
 
 memtotal_kb() { awk '/^MemTotal:/ {print $2; exit}' /proc/meminfo 2>/dev/null || echo 0; }

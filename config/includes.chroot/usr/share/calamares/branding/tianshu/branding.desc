@@ -17,5 +17,4 @@ strings:
 images:
     productLogo: "logo.png"
     productIcon: "logo.png"
-    productUrl: "logo.png"
 slideshow: "show.qml"
